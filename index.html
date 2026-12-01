@@ -252,9 +252,25 @@ function interp(tab,t){
   }
   return set.cop;
 }
+function addDays(d,n){const x=new Date(d+'T12:00:00');x.setDate(x.getDate()+n);return ymd(x);}
+function spanDays(e){
+  const n=e.jours>1?e.jours:1,out=[];
+  for(let i=n-1;i>=0;i--)out.push(addDays(e.date,-i));
+  return out;
+}
+/* part d'un relevé tombant dans [from,to] (dates incluses), entre 0 et 1 */
+function share(e,from,to){
+  const n=e.jours>1?e.jours:1;
+  if(n===1)return(e.date>=from&&e.date<=to)?1:0;
+  let k=0;
+  spanDays(e).forEach(d=>{if(d>=from&&d<=to)k++;});
+  return k/n;
+}
 function tempOf(e){
   if(e.temp!==undefined)return e.temp;
-  return wlog[e.date]!==undefined?wlog[e.date]:undefined;
+  const l=spanDays(e).map(d=>wlog[d]).filter(t=>t!==undefined);
+  if(!l.length)return undefined;
+  return Math.round(l.reduce((s,t)=>s+t,0)/l.length*10)/10;
 }
 function copFor(e){
   const t=tempOf(e);
@@ -428,11 +444,7 @@ function addStock(){
   $('sacs').value='';alert('Stock mis à jour ✓');render();
 }
 function fmt(n){return n.toFixed(2).replace('.',',')+' €';}
-function sum(list){
-  let c=0,k=0,g=0;
-  list.forEach(e=>{c+=cost(e);if(e.type==='poele')g+=e.kg;else k+=e.kwh;});
-  return{c,k,g};
-}
+
 function seasonStart(d){return (d.getMonth()>=6?d.getFullYear():d.getFullYear()-1);}
 
 /* ---------- Graphique ---------- */
@@ -460,7 +472,18 @@ function drawChart(){
     const v=isClim?e.kwh:e.kg;
     if(!(v>0))return;
     const days=e.jours>0?e.jours:1;
-    pts.push({x:t,y:v/days,c:e.type==='froid'?'#38bdf8':(isClim?'#f87171':'#fb923c')});
+    pts.push({x:t,y:v/days,c:e.type==='froid'?'#3
+  function sum(list,from,to){
+  let c=0,k=0,g=0;
+  list.forEach(e=>{
+    const f=from?share(e,from,to):1;
+    if(!f)return;
+    c+=cost(e)*f;
+    if(e.type==='poele')g+=e.kg*f;else k+=e.kwh*f;
+  });
+  return{c,k,g};
+  }
+  8bdf8':(isClim?'#f87171':'#fb923c')});
   });
   if(pts.length<2){el.innerHTML=''; $ ('chartInfo').textContent='Pas assez de relevés avec température (il en faut au moins 2).';return;}
   const W=340,H=210,L=38,B=26,T=10,R=10;
@@ -492,7 +515,8 @@ function drawChart(){
 /* ---------- Affichage ---------- */
 function render(){
   const now=new Date(),ym=today().slice(0,7);
-  const m=sum(data.filter(e=>e.date.slice(0,7)===ym));
+  const mA=ym+'-01',mB=ym+'-31';
+  const m=sum(data.filter(e=>share(e,mA,mB)>0),mA,mB);
   $('mCost').textContent=fmt(m.c);
   $('mDetail').textContent=m.k.toFixed(1)+' kWh clim · '+m.g.toFixed(1)+' kg granulés';
   if(set.budget>0){
@@ -503,8 +527,8 @@ function render(){
      $ ('alertBox').innerHTML=p>=100?'<div class="card warn">⚠️ Budget mensuel dépassé</div>':p>=80?'<div class="card warn">⚠️ Tu approches de ton budget mensuel</div>':'';
   }else{ $ ('budBar').style.width='0'; $ ('budTxt').textContent=''; $ ('alertBox').innerHTML='';}
   const sy=seasonStart(now);
-  const sdata=data.filter(e=>e.date>=sy+'-07-01'&&e.date<=(sy+1)+'-06-30');
-  const y=sum(sdata);
+  const sA=sy+'-07-01',sB=(sy+1)+'-06-30';
+  const y=sum(data.filter(e=>share(e,sA,sB)>0),sA,sB);
   $('yCost').textContent=fmt(y.c);
   $('yDetail').textContent=y.k.toFixed(1)+' kWh clim · '+y.g.toFixed(1)+' kg granulés (saison '+sy+'-'+(sy+1)+')';
   const bought=stock.reduce((s,x)=>s+x.sacs,0)*set.pKg;
@@ -513,13 +537,14 @@ function render(){
     const left=Math.max(0,bought-used);
     $('stock').textContent=(left/set.pKg).toFixed(1)+' sacs ('+left.toFixed(0)+' kg)';
     const d30=new Date();d30.setDate(d30.getDate()-30);
-    const r=data.filter(e=>e.type==='poele'&&e.date>=ymd(d30)).reduce((s,e)=>s+e.kg,0)/30;
+    const r=sum(data.filter(e=>e.type==='poele'),ymd(d30),today()).g/30;
      $ ('stockTxt').textContent=r>0?'≈ '+Math.round(left/r)+' jours restants (rythme des 30 derniers jours : '+r.toFixed(1)+' kg/j)':'Pas assez de données pour estimer la durée.';
   }else{ $ ('stock').textContent='—';$('stockTxt').textContent='Ajoute tes achats dans l\'onglet Ajouter.';}
   const months=[];
   for(let i=11;i>=0;i--){const d=new Date(now.getFullYear(),now.getMonth()-i,1);months.push(d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'));}
-  const parts=months.map(k=>{const l=data.filter(e=>e.date.slice(0,7)===k);
-    return{chaud:sum(l.filter(e=>e.type==='chaud')).c,froid:sum(l.filter(e=>e.type==='froid')).c,poele:sum(l.filter(e=>e.type==='poele')).c};});
+    const parts=months.map(k=>{
+    const a=k+'-01',b=k+'-31',l=data.filter(e=>share(e,a,b)>0);
+    return{chaud:sum(l.filter(e=>e.type==='chaud'),a,b).c,froid:sum(l.filter(e=>e.type==='froid'),a,b).c,poele:sum(l.filter(e=>e.type==='poele'),a,b).c};});
   const tot=parts.map(p=>p.chaud+p.froid+p.poele),max=Math.max(...tot,1);
   $('bars').innerHTML=months.map((k,i)=>
     '<div class="bar"><span>'+Math.round(tot[i])+'</span><div class="st" style="height:'+(tot[i]/max*80)+'%">'+
@@ -551,19 +576,18 @@ function setF(k,v,b){
 }
 function renderHist(){
   const now=new Date(),sy=seasonStart(now);
-  let l=data.filter(e=>{
-    if(flt.dev!=='all'&&e.type!==flt.dev)return false;
-    if(flt.per==='month')return e.date.slice(0,7)===today().slice(0,7);
-    if(flt.per==='year')return e.date.slice(0,4)===String(now.getFullYear());
-    if(flt.per==='season')return e.date>=sy+'-07-01'&&e.date<=(sy+1)+'-06-30';
-    return true;});
-  l.sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id);
-  const s=sum(l);
+  let a='0000-01-01',b='9999-12-31';
+  if(flt.per==='month'){a=today().slice(0,7)+'-01';b=today().slice(0,7)+'-31';}
+  if(flt.per==='year'){a=now.getFullYear()+'-01-01';b=now.getFullYear()+'-12-31';}
+  if(flt.per==='season'){a=sy+'-07-01';b=(sy+1)+'-06-30';}
+  let l=data.filter(e=>(flt.dev==='all'||e.type===flt.dev)&&share(e,a,b)>0);
+  l.sort((x,y)=>y.date.localeCompare(x.date)||y.id-x.id);
+  const s=sum(l,a,b);
   $('histTot').textContent=l.length?('Total : '+fmt(s.c)+' · '+s.k.toFixed(1)+' kWh · '+s.g.toFixed(1)+' kg'):'';
    $ ('histList').innerHTML=l.length?l.map(e=>{
     const t=tempOf(e);
     return '<div class="item"><div><span class="tag t-'+e.type+'">'+NAMES[e.type]+'</span>'+e.date.split('-').reverse().join('/')+
-    '<small>'+(e.type==='poele'?e.kg+' kg':e.kwh+' kWh')+' · '+fmt(cost(e))+(t!==undefined?' · '+t+' °C':'')+(e.type!=='poele'&&t!==undefined?' · COP≈'+copFor(e).toFixed(1):'')+(e.note?' · '+e.note:'')+'</small></div>'+
+    '<small>'+(e.type==='poele'?e.kg+' kg':e.kwh+' kWh')+(e.jours>1?' sur '+e.jours+' j':'')+' · '+fmt(cost(e))+(t!==undefined?' · '+t+' °C':'')+(e.type!=='poele'&&t!==undefined?' · COP≈'+copFor(e).toFixed(1):'')+(e.note?' · '+e.note:'')+'</small></div>'+
     '<div><button class="ib" onclick="editEntry('+e.id+')">✎</button><button class="ib d" onclick="delEntry('+e.id+')">✕</button></div></div>';
   }).join(''):'<div style="color:var(--mut)">Aucune entrée</div>';
 }
