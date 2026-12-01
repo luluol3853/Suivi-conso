@@ -27,8 +27,9 @@ label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
 input,select{width:100%;padding:12px;border-radius:8px;border:1px solid var(--bd);background:var(--bg);color:var(--tx);font-size:16px}
 button.main{width:100%;padding:14px;margin-top:14px;border:0;border-radius:10px;background:var(--ac);color:#fff;font-size:16px;font-weight:700}
 button.sec{width:100%;padding:12px;margin-top:8px;border:1px solid var(--bd);border-radius:10px;background:none;color:var(--tx);font-size:15px}
+button.sec.on{background:var(--ac);border-color:var(--ac);color:#fff}
 button.danger{border-color:#7f1d1d;color:#f87171}
-.item{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--bd);font-size:14px}
+.item{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--bd);font-size:14px;gap:8px}
 .item:last-child{border:0}
 .item small{color:var(--mut);display:block}
 .ib{background:none;border:0;font-size:19px;padding:4px 8px;color:var(--ac)}
@@ -46,19 +47,19 @@ button.danger{border-color:#7f1d1d;color:#f87171}
 .pbar div{height:100%;background:var(--ac)}
 .warn{color:#f87171;font-weight:600}
 .ok{color:#4ade80;font-weight:600}
-small.m{color:var(--mut);font-size:12px}
+small.m{color:var(--mut);font-size:12px;display:block;margin-top:4px}
 .seg{display:flex;gap:6px;margin-bottom:10px}
 .seg button{flex:1;padding:8px 2px;border:1px solid var(--bd);border-radius:8px;background:none;color:var(--mut);font-size:12px}
 .seg button.on{background:var(--ac);color:#fff;border-color:var(--ac)}
 </style>
 </head>
-<body>
+  <body>
 <header>🔥❄️ Suivi Conso <span onclick="toggleTheme()">🌓</span></header>
 
 <div id="tab-home" class="tab on">
   <div id="alertBox"></div>
   <div class="card"><h3>Ce mois-ci</h3><div class="big" id="mCost">0 €</div>
-    <div id="mDetail" class="m" style="color:var(--mut);font-size:14px;margin-top:4px"></div>
+    <div id="mDetail" style="color:var(--mut);font-size:14px;margin-top:4px"></div>
     <div class="pbar"><div id="budBar" style="width:0"></div></div>
     <small class="m" id="budTxt"></small>
   </div>
@@ -69,6 +70,16 @@ small.m{color:var(--mut);font-size:12px}
   <div class="card"><h3>Coût par mois (12 derniers)</h3><div class="bars" id="bars"></div>
     <div class="leg"><span><b class="c-chaud"></b>Clim chaud</span><span><b class="c-froid"></b>Clim froid</span><span><b class="c-poele"></b>Poêle</span></div></div>
   <div class="card"><h3>Comparatif du chauffage (saison)</h3><div id="cmp"></div></div>
+  <div class="card">
+    <h3>Conso vs température</h3>
+    <div class="seg" id="fChart">
+      <button class="on" onclick="setChart('all',this)">Tous</button>
+      <button onclick="setChart('clim',this)">Clim</button>
+      <button onclick="setChart('poele',this)">Poêle</button>
+    </div>
+    <div id="chart"></div>
+    <small class="m" id="chartInfo"></small>
+  </div>
 </div>
 
 <div id="tab-add" class="tab">
@@ -103,8 +114,14 @@ small.m{color:var(--mut);font-size:12px}
       <label>Granulés consommés (kg)</label>
       <input type="number" id="kg" inputmode="decimal" step="0.1" placeholder="ex : 15 (1 sac)">
     </div>
-    <label>Température extérieure moyenne (°C, facultatif)</label>
-    <input type="number" id="temp" inputmode="decimal" step="0.5">
+    <label>Nombre de jours couverts par ce relevé</label>
+    <input type="number" id="jours" inputmode="numeric" step="1" placeholder="1">
+    <label>Température extérieure moyenne (°C)</label>
+    <div class="row">
+      <input type="number" id="temp" inputmode="decimal" step="0.5" style="flex:2">
+      <button class="sec" style="margin:0;flex:1" onclick="fetchTemp()">📍 Auto</button>
+    </div>
+    <small class="m" id="tempInfo">Vide = prise dans le journal météo.</small>
     <label>Note (facultatif)</label>
     <input type="text" id="note">
     <button class="main" id="addBtn" onclick="addEntry()">Ajouter</button>
@@ -141,12 +158,21 @@ small.m{color:var(--mut);font-size:12px}
     <label>Heures creuses (€/kWh, facultatif)</label><input type="number" id="pHc" inputmode="decimal" step="0.0001">
     <label>Plage heures creuses (début → fin, h)</label>
     <div class="row"><input type="number" id="hcA" inputmode="numeric" placeholder="22"><input type="number" id="hcB" inputmode="numeric" placeholder="6"></div>
-    <small class="m">Si renseigné, un champ « % en heures creuses » apparaît à la saisie.</small>
+    <small class="m">Si renseigné, un % d'heures creuses est demandé à la saisie.</small>
     <label>Prix du sac de granulés (€)</label><input type="number" id="pSac" inputmode="decimal" step="0.01">
     <label>Poids d'un sac (kg)</label><input type="number" id="pKg" inputmode="decimal" step="0.1">
     <label>Énergie des granulés (kWh/kg)</label><input type="number" id="pKwhKg" inputmode="decimal" step="0.1">
-    <label>COP moyen de la clim (chaud)</label><input type="number" id="cop" inputmode="decimal" step="0.1">
+    <label>COP moyen de la clim (valeur manuelle)</label><input type="number" id="cop" inputmode="decimal" step="0.1">
+    <label>Calcul du COP</label>
+    <select id="copAuto">
+      <option value="1">Automatique selon la température</option>
+      <option value="0">Manuel (valeur ci-dessus)</option>
+    </select>
     <label>Budget mensuel (€, 0 = aucun)</label><input type="number" id="budget" inputmode="decimal" step="1">
+    <label>Ville pour la météo (si GPS refusé)</label>
+    <input type="text" id="city" placeholder="ex : Lyon">
+    <small class="m" id="wInfo">Journal météo : chargement…</small>
+    <button class="sec" onclick="rebuildW()">🔄 Reconstruire le journal météo</button>
     <button class="main" onclick="saveSet()">Enregistrer</button>
   </div>
   <div class="card">
@@ -168,15 +194,18 @@ small.m{color:var(--mut);font-size:12px}
   <button onclick="show('hist',this)">Historique</button>
   <button onclick="show('set',this)">Réglages</button>
 </nav>
-<script>
+    <script>
 const $=id=>document.getElementById(id);
-const DEF={pKwh:0.2516,pHc:0,hcA:22,hcB:6,pSac:6.5,pKg:15,pKwhKg:4.8,cop:3.5,budget:0};
+const DEF={pKwh:0.2516,pHc:0,hcA:22,hcB:6,pSac:6.5,pKg:15,pKwhKg:4.8,cop:3.5,budget:0,city:'',copAuto:1,lat:null,lon:null,cityFor:''};
 let data=JSON.parse(localStorage.getItem('conso_data')||'[]');
 let set=Object.assign({},DEF,JSON.parse(localStorage.getItem('conso_set')||'{}'));
 let stock=JSON.parse(localStorage.getItem('conso_stock')||'[]');
-let editId=null,flt={per:'all',dev:'all'};
+let wlog=JSON.parse(localStorage.getItem('conso_wlog')||'{}');
+let editId=null,flt={per:'all',dev:'all'},chartDev='all';
 const NAMES={chaud:'Clim chaud',froid:'Clim froid',poele:'Poêle'};
 const MONTHS=['jan','fév','mar','avr','mai','juin','juil','août','sep','oct','nov','déc'];
+const COP_HEAT=[[-15,1.8],[-7,2.0],[0,2.5],[7,3.5],[15,4.5],[20,5]];
+const COP_COOL=[[20,5],[27,4.0],[35,2.8],[43,2.2]];
 
 if(localStorage.getItem('conso_theme')==='light')document.body.classList.add('light');
 function toggleTheme(){document.body.classList.toggle('light');localStorage.setItem('conso_theme',document.body.classList.contains('light')?'light':'dark');}
@@ -185,11 +214,13 @@ data.forEach(e=>{if(e.val!==undefined){if(e.type==='poele')e.kg=e.val;else e.kwh
 
 function save(){localStorage.setItem('conso_data',JSON.stringify(data));}
 function saveStock(){localStorage.setItem('conso_stock',JSON.stringify(stock));}
+function saveW(){localStorage.setItem('conso_wlog',JSON.stringify(wlog));}
+function saveSetLS(){localStorage.setItem('conso_set',JSON.stringify(set));}
 function ymd(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
 function today(){return ymd(new Date());}
 function show(t,b){
   document.querySelectorAll('.tab').forEach(e=>e.classList.remove('on'));
-  $('tab-'+t).classList.add('on');
+   $ ('tab-'+t).classList.add('on');
   document.querySelectorAll('nav button').forEach(e=>e.classList.remove('on'));
   b.classList.add('on');
   render();
@@ -199,15 +230,118 @@ function lastIndex(){
   return l?l.idx:null;
 }
 function typeChange(){
-  const p=$('type').value==='poele',m=$('mode').value;
+  const p= $ ('type').value==='poele',m=$('mode').value;
   $('fPoele').style.display=p?'block':'none';
   $('fKwh').style.display=p?'none':'block';
   $('mKwh').style.display=m==='kwh'?'block':'none';
   $('mIndex').style.display=m==='index'?'block':'none';
   $('mHeures').style.display=m==='heures'?'flex':'none';
   const li=lastIndex();
-  $('idxInfo').textContent=li!==null?'Dernier index enregistré : '+li+' kWh':'Premier relevé : il servira de point de départ (0 kWh ajouté).';
+   $ ('idxInfo').textContent=li!==null?'Dernier index enregistré : '+li+' kWh':'Premier relevé : il servira de point de départ (0 kWh ajouté).';
 }
+
+/* ---------- Météo + COP ---------- */
+function interp(tab,t){
+  if(t<=tab[0][0])return tab[0][1];
+  if(t>=tab[tab.length-1][0])return tab[tab.length-1][1];
+  for(let i=1;i<tab.length;i++){
+    if(t<=tab[i][0]){
+      const a=tab[i-1],b=tab[i];
+      return a[1]+(b[1]-a[1])*(t-a[0])/(b[0]-a[0]);
+    }
+  }
+  return set.cop;
+}
+function tempOf(e){
+  if(e.temp!==undefined)return e.temp;
+  return wlog[e.date]!==undefined?wlog[e.date]:undefined;
+}
+function copFor(e){
+  const t=tempOf(e);
+  if(!set.copAuto||t===undefined)return set.cop;
+  return interp(e.type==='froid'?COP_COOL:COP_HEAT,t);
+}
+function copAvg(type){
+  const l=data.filter(e=>e.type===type&&tempOf(e)!==undefined&&e.kwh>0);
+  if(!set.copAuto||!l.length)return set.cop;
+  const w=l.reduce((s,e)=>s+e.kwh,0);
+  return l.reduce((s,e)=>s+copFor(e)*e.kwh,0)/w;
+}
+function getPos(){
+  return new Promise(async(res,rej)=>{
+    const city=(set.city||'').trim();
+    if(set.lat!==null&&set.lon!==null&&(!city||set.cityFor===city))return res({lat:set.lat,lon:set.lon});
+    async function byCity(){
+      if(!city)return false;
+      try{
+        const j=await(await fetch('https://geocoding-api.open-meteo.com/v1/search?count=1&language=fr&name='+encodeURIComponent(city))).json();
+        if(j.results&&j.results.length){
+          set.lat=j.results[0].latitude;set.lon=j.results[0].longitude;set.cityFor=city;saveSetLS();
+          res({lat:set.lat,lon:set.lon});return true;
+        }
+      }catch(e){}
+      return false;
+    }
+    if(city){if(await byCity())return;}
+    if(!navigator.geolocation)return rej('nopos');
+    navigator.geolocation.getCurrentPosition(p=>{
+      set.lat=Math.round(p.coords.latitude*100)/100;set.lon=Math.round(p.coords.longitude*100)/100;set.cityFor='';saveSetLS();
+      res({lat:set.lat,lon:set.lon});
+    },()=>rej('nopos'),{timeout:10000});
+  });
+}
+async function fetchTemp(){
+  const d= $ ('date').value||today();
+   $ ('tempInfo').textContent='Recherche…';
+  try{
+    if(wlog[d]!==undefined){ $ ('temp').value=wlog[d];$('tempInfo').textContent='Depuis le journal météo : '+wlog[d]+' °C';return;}
+    const p=await getPos();
+    const old=d<ymd(new Date(Date.now()-5*86400000));
+    const url=(old?'https://archive-api.open-meteo.com/v1/archive':'https://api.open-meteo.com/v1/forecast')+'?latitude='+p.lat+'&longitude='+p.lon+'&start_date='+d+'&end_date='+d+'&daily=temperature_2m_mean&timezone=auto';
+    const j=await(await fetch(url)).json();
+    const t=j.daily&&j.daily.temperature_2m_mean?j.daily.temperature_2m_mean[0]:null;
+    if(t===null||t===undefined)throw 0;
+    $('temp').value=Math.round(t*10)/10;
+     $ ('tempInfo').textContent='Moyenne du '+d+' : '+ $ ('temp').value+' °C';
+  }catch(e){ $ ('tempInfo').textContent='Impossible (hors ligne, GPS refusé ou date future). Saisis à la main ou indique une ville dans Réglages.';}
+}
+async function syncWeather(){
+  try{
+    const yest=ymd(new Date(Date.now()-86400000));
+    const keys=Object.keys(wlog).sort();
+    let start;
+    if(keys.length){
+      const d=new Date(keys[keys.length-1]+'T12:00:00');d.setDate(d.getDate()+1);start=ymd(d);
+    }else{
+      start=data.length?data.map(e=>e.date).sort()[0]:ymd(new Date(Date.now()-60*86400000));
+    }
+    if(start>yest){ $ ('wInfo').textContent='Journal météo à jour ('+keys.length+' jours)';return;}
+    const p=await getPos();
+    const archEnd=ymd(new Date(Date.now()-5*86400000));
+    async function grab(a,b,url){
+      const u=url+'?latitude='+p.lat+'&longitude='+p.lon+'&start_date='+a+'&end_date='+b+'&daily=temperature_2m_mean&timezone=auto';
+      const j=await(await fetch(u)).json();
+      if(j.daily&&j.daily.time)j.daily.time.forEach((d,i)=>{const t=j.daily.temperature_2m_mean[i];if(t!==null&&t!==undefined)wlog[d]=Math.round(t*10)/10;});
+    }
+    if(start<=archEnd)await grab(start,archEnd<yest?archEnd:yest,'https://archive-api.open-meteo.com/v1/archive');
+    const nd=new Date(archEnd+'T12:00:00');nd.setDate(nd.getDate()+1);
+    const s2=start>archEnd?start:ymd(nd);
+    if(s2<=yest)await grab(s2,yest,'https://api.open-meteo.com/v1/forecast');
+    saveW();
+     $ ('wInfo').textContent='Journal météo : '+Object.keys(wlog).length+' jours';
+  }catch(err){ $ ('wInfo').textContent='Météo indisponible (hors ligne ou position non définie : indique une ville).';}
+  render();
+}
+function rebuildW(){wlog={};saveW();syncWeather();}
+function degreeDays(from,to){
+  let hdd=0,cdd=0;
+  Object.keys(wlog).forEach(d=>{
+    if(d>=from&&d<=to){const t=wlog[d];if(t<18)hdd+=18-t;if(t>24)cdd+=t-24;}
+  });
+  return{hdd:Math.round(hdd),cdd:Math.round(cdd)};
+}
+
+/* ---------- Saisie ---------- */
 function kwhPrice(e){
   if(set.pHc>0&&e.hc>0){const h=Math.min(100,e.hc)/100;return set.pKwh*(1-h)+set.pHc*h;}
   return set.pKwh;
@@ -217,25 +351,26 @@ function cost(e){
   return e.kwh*kwhPrice(e);
 }
 function readForm(){
-  const type=$('type').value,date=$('date').value;
+  const type= $ ('type').value,date= $ ('date').value;
   if(!date){alert('Date manquante');return null;}
-  const e={id:editId||Date.now(),type,date,note:$('note').value};
-  const t=parseFloat($('temp').value);if(!isNaN(t))e.temp=t;
+  const e={id:editId||Date.now(),type,date,note: $ ('note').value};
+  const t=parseFloat( $ ('temp').value);if(!isNaN(t))e.temp=t;
+  const j=parseInt( $ ('jours').value);if(j>1)e.jours=j;
   if(type==='poele'){
-    const kg=parseFloat($('kg').value);
+    const kg=parseFloat( $ ('kg').value);
     if(!(kg>0)){alert('Indique les kg');return null;}
     e.kg=kg;
   }else{
-    const m=$('mode').value;
+    const m= $ ('mode').value;
     if(m==='kwh'){
-      const k=parseFloat($('kwh').value);if(!(k>0)){alert('Indique les kWh');return null;}
+      const k=parseFloat( $ ('kwh').value);if(!(k>0)){alert('Indique les kWh');return null;}
       e.kwh=k;
     }else if(m==='heures'){
-      const w=parseFloat($('hW').value),h=parseFloat($('hH').value);
+      const w=parseFloat( $ ('hW').value),h=parseFloat( $ ('hH').value);
       if(!(w>0&&h>0)){alert('Indique W et heures');return null;}
       e.kwh=Math.round(w*h/10)/100;e.note=(e.note?e.note+' · ':'')+w+' W × '+h+' h';
     }else{
-      const n=parseFloat($('idxNew').value);if(isNaN(n)){alert('Indique l\'index');return null;}
+      const n=parseFloat( $ ('idxNew').value);if(isNaN(n)){alert('Indique l\'index');return null;}
       const li=lastIndex();
       e.kwh=li===null?0:Math.round((n-li)*100)/100;
       if(e.kwh<0){alert('Index inférieur au précédent');return null;}
@@ -258,8 +393,9 @@ function addEntry(){
 }
 function cancelEdit(silent){
   editId=null;
-  ['kwh','kg','note','temp','idxNew','hW','hH'].forEach(i=>$(i).value='');
+  ['kwh','kg','note','temp','idxNew','hW','hH','jours'].forEach(i=> $ (i).value='');
   $('date').value=today();
+  $('tempInfo').textContent='Vide = prise dans le journal météo.';
   $('addTitle').textContent='Nouvelle entrée';
   $('addBtn').textContent='Ajouter';
   $('cancelBtn').style.display='none';
@@ -271,13 +407,14 @@ function editEntry(id){
   document.querySelectorAll('.tab').forEach(t=>t.classList.remove('on'));
   $('tab-add').classList.add('on');
   document.querySelectorAll('nav button').forEach((b,i)=>b.classList.toggle('on',i===1));
-  $('type').value=e.type;$('date').value=e.date;$('note').value=e.note||'';
+   $ ('type').value=e.type; $ ('date').value=e.date;$('note').value=e.note||'';
   $('temp').value=e.temp!==undefined?e.temp:'';
-  $('mode').value='kwh';
-  if(e.type==='poele')$('kg').value=e.kg;else $('kwh').value=e.kwh;
+  $('jours').value=e.jours||'';
+   $ ('mode').value='kwh';
+  if(e.type==='poele') $ ('kg').value=e.kg;else $('kwh').value=e.kwh;
   $('addTitle').textContent='Modifier l\'entrée';
   $('addBtn').textContent='Enregistrer la modification';
-  $('cancelBtn').style.display='block';
+   $ ('cancelBtn').style.display='block';
   typeChange();window.scrollTo(0,0);
 }
 function delEntry(id){
@@ -285,7 +422,7 @@ function delEntry(id){
   data=data.filter(e=>e.id!==id);save();render();
 }
 function addStock(){
-  const n=parseInt($('sacs').value);
+  const n=parseInt( $ ('sacs').value);
   if(!(n>0))return alert('Nombre de sacs invalide');
   stock.push({id:Date.now(),date:today(),sacs:n});saveStock();
   $('sacs').value='';alert('Stock mis à jour ✓');render();
@@ -297,6 +434,62 @@ function sum(list){
   return{c,k,g};
 }
 function seasonStart(d){return (d.getMonth()>=6?d.getFullYear():d.getFullYear()-1);}
+
+/* ---------- Graphique ---------- */
+function setChart(v,b){
+  chartDev=v;
+  b.parentNode.querySelectorAll('button').forEach(x=>x.classList.remove('on'));
+  b.classList.add('on');drawChart();
+}
+function regress(pts){
+  const n=pts.length;if(n<3)return null;
+  const mx=pts.reduce((s,p)=>s+p.x,0)/n,my=pts.reduce((s,p)=>s+p.y,0)/n;
+  let sxx=0,sxy=0;
+  pts.forEach(p=>{sxx+=(p.x-mx)**2;sxy+=(p.x-mx)*(p.y-my);});
+  if(!sxx)return null;
+  const a=sxy/sxx;return{a:a,b:my-a*mx};
+}
+function drawChart(){
+  const el= $ ('chart');if(!el)return;
+  const pts=[];
+  data.forEach(e=>{
+    const t=tempOf(e);if(t===undefined)return;
+    const isClim=(e.type==='chaud'||e.type==='froid');
+    if(chartDev==='clim'&&!isClim)return;
+    if(chartDev==='poele'&&isClim)return;
+    const v=isClim?e.kwh:e.kg;
+    if(!(v>0))return;
+    const days=e.jours>0?e.jours:1;
+    pts.push({x:t,y:v/days,c:e.type==='froid'?'#38bdf8':(isClim?'#f87171':'#fb923c')});
+  });
+  if(pts.length<2){el.innerHTML=''; $ ('chartInfo').textContent='Pas assez de relevés avec température (il en faut au moins 2).';return;}
+  const W=340,H=210,L=38,B=26,T=10,R=10;
+  const xs=pts.map(p=>p.x),ys=pts.map(p=>p.y);
+  let x0=Math.floor(Math.min(...xs))-1,x1=Math.ceil(Math.max(...xs))+1;
+  let y1=Math.max(...ys)*1.15;if(!(y1>0))y1=1;
+  const sx=x=>L+(x-x0)/(x1-x0)*(W-L-R),sy=y=>H-B-(y/y1)*(H-B-T);
+  let s='<svg viewBox="0 0 '+W+' '+H+'" width="100%" style="background:var(--bg);border-radius:8px">';
+  for(let i=0;i<=4;i++){
+    const yv=y1*i/4,yy=sy(yv);
+    s+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+yy+'" y2="'+yy+'" stroke="var(--bd)" stroke-width="0.5"/>';
+    s+='<text x="'+(L-4)+'" y="'+(yy+3)+'" font-size="9" fill="var(--mut)" text-anchor="end">'+yv.toFixed(1)+'</text>';
+  }
+  const step=Math.max(1,Math.round((x1-x0)/6));
+  for(let x=Math.ceil(x0/step)*step;x<=x1;x+=step){
+    s+='<text x="'+sx(x)+'" y="'+(H-10)+'" font-size="9" fill="var(--mut)" text-anchor="middle">'+x+'°</text>';
+  }
+  pts.forEach(p=>{s+='<circle cx="'+sx(p.x)+'" cy="'+sy(p.y)+'" r="3.5" fill="'+p.c+'" fill-opacity="0.8"/>';});
+  const r=regress(pts);
+  if(r){
+    const ya=Math.max(0,r.a*x0+r.b),yb=Math.max(0,r.a*x1+r.b);
+    s+='<line x1="'+sx(x0)+'" y1="'+sy(ya)+'" x2="'+sx(x1)+'" y2="'+sy(yb)+'" stroke="var(--ac)" stroke-width="2" stroke-dasharray="5 3"/>';
+    $('chartInfo').textContent=pts.length+' relevés · tendance : '+(r.a>0?'+':'')+r.a.toFixed(2)+' par °C (par jour)';
+  }else $('chartInfo').textContent=pts.length+' relevés';
+  s+='</svg>';
+  el.innerHTML=s;
+}
+
+/* ---------- Affichage ---------- */
 function render(){
   const now=new Date(),ym=today().slice(0,7);
   const m=sum(data.filter(e=>e.date.slice(0,7)===ym));
@@ -307,8 +500,8 @@ function render(){
     $('budBar').style.width=Math.min(100,p)+'%';
     $('budBar').style.background=p>=100?'#ef4444':p>=80?'#f59e0b':'#22c55e';
     $('budTxt').textContent='Budget : '+fmt(m.c)+' / '+fmt(set.budget)+' ('+Math.round(p)+' %)';
-    $('alertBox').innerHTML=p>=100?'<div class="card warn">⚠️ Budget mensuel dépassé</div>':p>=80?'<div class="card warn">⚠️ Tu approches de ton budget mensuel</div>':'';
-  }else{$('budBar').style.width='0';$('budTxt').textContent='';$('alertBox').innerHTML='';}
+     $ ('alertBox').innerHTML=p>=100?'<div class="card warn">⚠️ Budget mensuel dépassé</div>':p>=80?'<div class="card warn">⚠️ Tu approches de ton budget mensuel</div>':'';
+  }else{ $ ('budBar').style.width='0'; $ ('budTxt').textContent=''; $ ('alertBox').innerHTML='';}
   const sy=seasonStart(now);
   const sdata=data.filter(e=>e.date>=sy+'-07-01'&&e.date<=(sy+1)+'-06-30');
   const y=sum(sdata);
@@ -321,8 +514,8 @@ function render(){
     $('stock').textContent=(left/set.pKg).toFixed(1)+' sacs ('+left.toFixed(0)+' kg)';
     const d30=new Date();d30.setDate(d30.getDate()-30);
     const r=data.filter(e=>e.type==='poele'&&e.date>=ymd(d30)).reduce((s,e)=>s+e.kg,0)/30;
-    $('stockTxt').textContent=r>0?'≈ '+Math.round(left/r)+' jours restants (rythme des 30 derniers jours : '+r.toFixed(1)+' kg/j)':'Pas assez de données pour estimer la durée.';
-  }else{$('stock').textContent='—';$('stockTxt').textContent='Ajoute tes achats dans l\'onglet Ajouter.';}
+     $ ('stockTxt').textContent=r>0?'≈ '+Math.round(left/r)+' jours restants (rythme des 30 derniers jours : '+r.toFixed(1)+' kg/j)':'Pas assez de données pour estimer la durée.';
+  }else{ $ ('stock').textContent='—';$('stockTxt').textContent='Ajoute tes achats dans l\'onglet Ajouter.';}
   const months=[];
   for(let i=11;i>=0;i--){const d=new Date(now.getFullYear(),now.getMonth()-i,1);months.push(d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'));}
   const parts=months.map(k=>{const l=data.filter(e=>e.date.slice(0,7)===k);
@@ -333,20 +526,20 @@ function render(){
     ['chaud','froid','poele'].map(t=>'<i class="c-'+t+'" style="height:'+(tot[i]?parts[i][t]/tot[i]*100:0)+'%"></i>').join('')+
     '</div><span>'+MONTHS[parseInt(k.slice(5))-1]+'</span></div>').join('');
   const heatP=set.pSac/set.pKg/set.pKwhKg;
+  const cH=copAvg('chaud'),cF=copAvg('froid');
   let h='<div class="item"><span>Poêle</span><span>'+(heatP*100).toFixed(1)+' c€/kWh chaleur</span></div>'+
-        '<div class="item"><span>Clim (COP '+set.cop+')</span><span>'+((set.pKwh/set.cop)*100).toFixed(1)+' c€/kWh chaleur</span></div>';
-  const best=heatP<set.pKwh/set.cop?'le poêle':'la clim';
-  h+='<small class="m">Au COP réglé, '+best+' est le plus économique. Le COP de la clim baisse quand il fait très froid : ajuste-le selon la saison.</small>';
-  const wt=sdata.filter(e=>e.temp!==undefined&&e.type!=='poele');
-  if(wt.length>=2){
-    const cold=wt.filter(e=>e.temp<5),mild=wt.filter(e=>e.temp>=5);
-    const av=a=>a.length?a.reduce((s,e)=>s+e.kwh,0)/a.length:0;
-    h+='<div class="item"><span>Conso moy. par relevé</span><span><5 °C : '+av(cold).toFixed(1)+' kWh · ≥5 °C : '+av(mild).toFixed(1)+' kWh</span></div>';
-  }
+        '<div class="item"><span>Clim chaud (COP '+cH.toFixed(1)+')</span><span>'+((set.pKwh/cH)*100).toFixed(1)+' c€/kWh chaleur</span></div>'+
+        '<div class="item"><span>Clim froid (COP '+cF.toFixed(1)+')</span><span>'+((set.pKwh/cF)*100).toFixed(1)+' c€/kWh de froid</span></div>';
+  const best=heatP<set.pKwh/cH?'le poêle':'la clim';
+  h+='<small class="m">'+(set.copAuto?'COP estimé selon la température extérieure (courbe générique inverter). ':'COP manuel. ')+'Au COP actuel, '+best+' est le plus économique pour chauffer.</small>';
+  const dd=degreeDays(sy+'-07-01',today());
+  if(dd.hdd||dd.cdd)h+='<div class="item"><span>Degrés-jours saison</span><span>🔥 '+dd.hdd+' · ❄️ '+dd.cdd+'</span></div>';
   $('cmp').innerHTML=h;
+  drawChart();
   renderHist();
-  $('pKwh').value=set.pKwh;$('pHc').value=set.pHc;$('hcA').value=set.hcA;$('hcB').value=set.hcB;
-  $('pSac').value=set.pSac;$('pKg').value=set.pKg;$('pKwhKg').value=set.pKwhKg;$('cop').value=set.cop;$('budget').value=set.budget;
+   $ ('pKwh').value=set.pKwh; $ ('pHc').value=set.pHc; $ ('hcA').value=set.hcA; $ ('hcB').value=set.hcB;
+   $ ('pSac').value=set.pSac; $ ('pKg').value=set.pKg; $ ('pKwhKg').value=set.pKwhKg; $ ('cop').value=set.cop;$('budget').value=set.budget;
+   $ ('city').value=set.city||''; $ ('copAuto').value=set.copAuto;
   const lb=localStorage.getItem('conso_lastbk');
   $('lastBk').textContent=lb?'Dernière sauvegarde : '+lb:'Aucune sauvegarde faite.';
   checkBackup();
@@ -367,19 +560,25 @@ function renderHist(){
   l.sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id);
   const s=sum(l);
   $('histTot').textContent=l.length?('Total : '+fmt(s.c)+' · '+s.k.toFixed(1)+' kWh · '+s.g.toFixed(1)+' kg'):'';
-  $('histList').innerHTML=l.length?l.map(e=>
-    '<div class="item"><div><span class="tag t-'+e.type+'">'+NAMES[e.type]+'</span>'+e.date.split('-').reverse().join('/')+
-    '<small>'+(e.type==='poele'?e.kg+' kg':e.kwh+' kWh')+' · '+fmt(cost(e))+(e.temp!==undefined?' · '+e.temp+' °C':'')+(e.note?' · '+e.note:'')+'</small></div>'+
-    '<div><button class="ib" onclick="editEntry('+e.id+')">✎</button><button class="ib d" onclick="delEntry('+e.id+')">✕</button></div></div>'
-  ).join(''):'<div style="color:var(--mut)">Aucune entrée</div>';
+   $ ('histList').innerHTML=l.length?l.map(e=>{
+    const t=tempOf(e);
+    return '<div class="item"><div><span class="tag t-'+e.type+'">'+NAMES[e.type]+'</span>'+e.date.split('-').reverse().join('/')+
+    '<small>'+(e.type==='poele'?e.kg+' kg':e.kwh+' kWh')+' · '+fmt(cost(e))+(t!==undefined?' · '+t+' °C':'')+(e.type!=='poele'&&t!==undefined?' · COP≈'+copFor(e).toFixed(1):'')+(e.note?' · '+e.note:'')+'</small></div>'+
+    '<div><button class="ib" onclick="editEntry('+e.id+')">✎</button><button class="ib d" onclick="delEntry('+e.id+')">✕</button></div></div>';
+  }).join(''):'<div style="color:var(--mut)">Aucune entrée</div>';
 }
 function saveSet(){
-  const g=i=>parseFloat($(i).value);
-  const n={pKwh:g('pKwh'),pHc:g('pHc')||0,hcA:g('hcA')||22,hcB:g('hcB')||6,pSac:g('pSac'),pKg:g('pKg'),pKwhKg:g('pKwhKg'),cop:g('cop'),budget:g('budget')||0};
+  const g=i=>parseFloat( $ (i).value);
+  const n={pKwh:g('pKwh'),pHc:g('pHc')||0,hcA:g('hcA')||22,hcB:g('hcB')||6,pSac:g('pSac'),pKg:g('pKg'),pKwhKg:g('pKwhKg'),cop:g('cop'),budget:g('budget')||0,city: $ ('city').value.trim(),copAuto:parseInt( $ ('copAuto').value),lat:set.lat,lon:set.lon,cityFor:set.cityFor};
   if(!(n.pKwh>0&&n.pSac>0&&n.pKg>0&&n.pKwhKg>0&&n.cop>0))return alert('Valeurs invalides');
-  set=n;localStorage.setItem('conso_set',JSON.stringify(set));
-  alert('Enregistré ✓');render();
+  const cityChanged=n.city!==set.city;
+  if(cityChanged){n.lat=null;n.lon=null;n.cityFor='';}
+  set=n;saveSetLS();
+  alert('Enregistré ✓');
+  if(cityChanged){wlog={};saveW();syncWeather();}else render();
 }
+
+/* ---------- Sauvegardes ---------- */
 function markBackup(){localStorage.setItem('conso_lastbk',today());}
 function dl(name,text,mime){
   const a=document.createElement('a');
@@ -387,55 +586,60 @@ function dl(name,text,mime){
   a.download=name;document.body.appendChild(a);a.click();a.remove();
 }
 function exportFile(t){
-  if(t==='json'){dl('suivi-conso-'+today()+'.json',JSON.stringify({data,set,stock}),'application/json');}
+  if(t==='json'){dl('suivi-conso-'+today()+'.json',JSON.stringify({data,set,stock,wlog}),'application/json');}
   else{
-    const rows=['date;appareil;kwh;kg;cout_eur;temp;note'];
-    [...data].sort((a,b)=>a.date.localeCompare(b.date)).forEach(e=>
-      rows.push([e.date,NAMES[e.type],e.kwh||'',e.kg||'',cost(e).toFixed(2).replace('.',','),e.temp!==undefined?e.temp:'','"'+(e.note||'').replace(/"/g,'""')+'"'].join(';')));
+    const rows=['date;appareil;kwh;kg;cout_eur;temp;cop_estime;note'];
+    [...data].sort((a,b)=>a.date.localeCompare(b.date)).forEach(e=>{
+      const tt=tempOf(e);
+            rows.push([e.date,NAMES[e.type],e.kwh||'',e.kg||'',cost(e).toFixed(2).replace('.',','),tt!==undefined?tt:'',e.type!=='poele'?copFor(e).toFixed(2).replace('.',','):'','"'+(e.note||'').replace(/"/g,'""')+'"'].join(';'));
+    });
     dl('suivi-conso-'+today()+'.csv','\ufeff'+rows.join('\n'),'text/csv');
   }
   markBackup();render();
 }
 function applyImport(o){
   data=o.data||[];set=Object.assign({},DEF,o.set||{});stock=o.stock||[];
+  wlog=o.wlog||wlog;
   data.forEach(e=>{if(e.val!==undefined){if(e.type==='poele')e.kg=e.val;else e.kwh=e.val;delete e.val;}});
-  save();saveStock();localStorage.setItem('conso_set',JSON.stringify(set));
+  save();saveStock();saveW();saveSetLS();
   render();alert('Importé ✓');
 }
 function exportData(){
-  const t=JSON.stringify({data,set,stock});
-  markBackup();
-  if(navigator.clipboard)navigator.clipboard.writeText(t).then(()=>alert('Sauvegarde copiée. Colle-la dans une note.')).catch(()=>prompt('Copie ce texte :',t));
-  else prompt('Copie ce texte :',t);
-  render();
+  const t=JSON.stringify({data,set,stock,wlog});
+  navigator.clipboard.writeText(t).then(()=>{markBackup();render();alert('Sauvegarde copiée ✓ (colle-la dans une note)');}).catch(()=>prompt('Copie ce texte :',t));
 }
 function importData(){
-  const t=prompt('Colle la sauvegarde :');if(!t)return;
-  try{applyImport(JSON.parse(t));}catch(e){alert('Sauvegarde invalide');}
+  const t=prompt('Colle ici la sauvegarde :');
+  if(!t)return;
+  try{applyImport(JSON.parse(t));}catch(e){alert('Texte invalide');}
 }
 function importFile(inp){
   const f=inp.files[0];if(!f)return;
   const r=new FileReader();
-  r.onload=()=>{try{applyImport(JSON.parse(r.result));}catch(e){alert('Fichier invalide');}};
+  r.onload=()=>{try{applyImport(JSON.parse(r.result));}catch(e){alert('Fichier invalide');}inp.value='';};
   r.readAsText(f);
+}
+function resetAll(){
+  if(!confirm('Tout effacer définitivement ?'))return;
+  if(!confirm('Vraiment sûr ? Pense à exporter avant.'))return;
+  localStorage.clear();location.reload();
 }
 function checkBackup(){
   const lb=localStorage.getItem('conso_lastbk');
   if(!data.length)return;
-  const days=lb?(new Date(today())-new Date(lb))/86400000:999;
-  if(days>=30&&!sessionStorage.getItem('bkAsked')){
-    sessionStorage.setItem('bkAsked','1');
-    setTimeout(()=>alert('📦 Pense à sauvegarder tes données (Réglages → Exporter).'),300);
+  const old=!lb||(Date.now()-new Date(lb+'T12:00:00').getTime())>30*86400000;
+  if(old&&!sessionStorage.getItem('bkwarn')){
+    sessionStorage.setItem('bkwarn','1');
+    $('alertBox').innerHTML+='<div class="card warn">💾 Pense à faire une sauvegarde (Réglages → Exporter)</div>';
   }
-}
-function resetAll(){
-  if(confirm('Tout effacer ?')&&confirm('Vraiment ?')){data=[];stock=[];save();saveStock();render();}
 }
 
 $('date').value=today();
 typeChange();
 render();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+syncWeather();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncWeather();});
 </script>
 </body>
 </html>
