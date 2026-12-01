@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#1e293b">
+<title>Suivi Conso</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,sans-serif;background:#0f172a;color:#e2e8f0;padding-bottom:70px}
+header{background:#1e293b;padding:14px 16px;font-size:20px;font-weight:700;position:sticky;top:0;z-index:5}
+.tab{display:none;padding:14px}
+.tab.on{display:block}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#1e293b;border-top:1px solid #334155}
+nav button{flex:1;padding:14px 4px;background:none;border:0;color:#94a3b8;font-size:14px}
+nav button.on{color:#38bdf8;font-weight:700}
+.card{background:#1e293b;border-radius:12px;padding:14px;margin-bottom:12px}
+.card h3{margin:0 0 8px;font-size:15px;color:#94a3b8;font-weight:600}
+.big{font-size:26px;font-weight:700}
+.row{display:flex;gap:10px}
+.row>*{flex:1}
+label{display:block;font-size:13px;color:#94a3b8;margin:10px 0 4px}
+input,select{width:100%;padding:12px;border-radius:8px;border:1px solid #334155;background:#0f172a;color:#e2e8f0;font-size:16px}
+button.main{width:100%;padding:14px;margin-top:14px;border:0;border-radius:10px;background:#0ea5e9;color:#fff;font-size:16px;font-weight:700}
+button.sec{padding:10px;border:1px solid #334155;border-radius:8px;background:none;color:#e2e8f0;font-size:14px;width:100%;margin-top:8px}
+.item{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid #334155;font-size:14px}
+.item:last-child{border:0}
+.del{background:none;border:0;color:#f87171;font-size:18px}
+.tag{font-size:11px;padding:2px 8px;border-radius:10px;margin-right:6px}
+.t-poele{background:#7c2d12}.t-chaud{background:#9a3412}.t-froid{background:#075985}
+canvas{width:100%;height:200px}
+small{color:#94a3b8}
+</style>
+</head>
+<body>
+<header>🔥❄️ Suivi Conso</header>
+
+<div id="t-home" class="tab on">
+  <div class="card"><h3>Ce mois-ci</h3><div class="big" id="m-cost">0 €</div><small id="m-detail"></small></div>
+  <div class="row">
+    <div class="card"><h3>Poêle</h3><div class="big" id="m-poele">0 kg</div><small id="m-poele-c"></small></div>
+    <div class="card"><h3>Clim</h3><div class="big" id="m-clim">0 kWh</div><small id="m-clim-c"></small></div>
+  </div>
+  <div class="card"><h3>Coût par mois (12 derniers)</h3><canvas id="chart"></canvas></div>
+  <div class="card"><h3>Saison (depuis le 1er juillet)</h3><div id="season"></div></div>
+</div>
+
+<div id="t-add" class="tab">
+  <div class="card">
+    <label>Appareil</label>
+    <select id="type">
+      <option value="poele">Poêle à granulés (kg)</option>
+      <option value="chaud">Clim Toshiba – chaud (kWh)</option>
+      <option value="froid">Clim Toshiba – froid (kWh)</option>
+    </select>
+    <label>Date</label>
+    <input type="date" id="date">
+    <label id="lbl-val">Quantité (kg)</label>
+    <input type="number" id="val" inputmode="decimal" step="any" placeholder="ex : 15">
+    <small id="hint">Un sac de granulés = 15 kg en général.</small>
+    <label>Note (facultatif)</label>
+    <input type="text" id="note" placeholder="ex : relevé compteur">
+    <button class="main" onclick="addEntry()">Enregistrer</button>
+  </div>
+  <div class="card">
+    <h3>Astuce clim</h3>
+    <small>La Toshiba Shorzi Edge n'affiche pas sa conso. Utilise une prise connectée avec compteur d'énergie (ou le compteur Linky/sous-compteur) et note les kWh relevés. Tu peux aussi saisir une estimation : puissance moyenne × heures.</small>
+    <div class="row" style="margin-top:10px">
+      <div><label>Puissance (W)</label><input type="number" id="calc-w" inputmode="decimal" placeholder="600"></div>
+      <div><label>Heures</label><input type="number" id="calc-h" inputmode="decimal" placeholder="5"></div>
+    </div>
+    <button class="sec" onclick="calc()">Calculer → kWh</button>
+  </div>
+</div>
+
+<div id="t-hist" class="tab">
+  <div class="card"><div id="list"></div></div>
+</div>
+
+<div id="t-set" class="tab">
+  <div class="card">
+    <h3>Tarifs</h3>
+    <label>Électricité (€/kWh)</label><input type="number" id="p-elec" inputmode="decimal" step="any">
+    <label>Granulés (€/sac)</label><input type="number" id="p-sac" inputmode="decimal" step="any">
+    <label>Poids d'un sac (kg)</label><input type="number" id="p-kg" inputmode="decimal" step="any">
+    <button class="main" onclick="saveSettings()">Enregistrer les tarifs</button>
+  </div>
+  <div class="card">
+    <h3>Données</h3>
+    <button class="sec" onclick="exportData()">Exporter (copier la sauvegarde)</button>
+    <button class="sec" onclick="importData()">Importer une sauvegarde</button>
+    <button class="sec" style="color:#f87171" onclick="resetAll()">Tout effacer</button>
+  </div>
+</div>
+
+<nav>
+  <button class="on" onclick="show('home',this)">Accueil</button>
+  <button onclick="show('add',this)">Ajouter</button>
+  <button onclick="show('hist',this)">Historique</button>
+  <button onclick="show('set',this)">Réglages</button>
+</nav>
+
+<script>
+const $=id=>document.getElementById(id);
+let data=JSON.parse(localStorage.getItem('conso_data')||'[]');
+let set=JSON.parse(localStorage.getItem('conso_set')||'{"elec":0.2516,"sac":6.5,"kg":15}');
+const save=()=>localStorage.setItem('conso_data',JSON.stringify(data));
+const eur=n=>n.toLocaleString('fr-FR',{maximumFractionDigits:2,minimumFractionDigits:2})+' €';
+const num=n=>n.toLocaleString('fr-FR',{maximumFractionDigits:1});
+const cost=e=>e.type==='poele'?e.val*(set.sac/set.kg):e.val*set.elec;
+const names={poele:'Poêle',chaud:'Clim chaud',froid:'Clim froid'};
+
+function show(t,b){
+  document.querySelectorAll('.tab').forEach(x=>x.classList.remove('on'));
+  $('t-'+t).classList.add('on');
+  document.querySelectorAll('nav button').forEach(x=>x.classList.remove('on'));
+  b.classList.add('on');
+  render();
+}
+
+$('type').onchange=()=>{
+  const p=$('type').value==='poele';
+  $('lbl-val').textContent=p?'Quantité (kg)':'Énergie (kWh)';
+  $('hint').textContent=p?'Un sac de granulés = 15 kg en général.':'Relevé de prise connectée ou compteur.';
+};
+
+function addEntry(){
+  const v=parseFloat($('val').value);
+  if(!v||v<=0){alert('Saisis une valeur valide');return;}
+  data.push({id:Date.now(),type:$('type').value,date:$('date').value||new Date().toISOString().slice(0,10),val:v,note:$('note').value});
+  save();$('val').value='';$('note').value='';
+  alert('Enregistré ✓');render();
+}
+
+function calc(){
+  const w=parseFloat($('calc-w').value),h=parseFloat($('calc-h').value);
+  if(w&&h){$('type').value==='poele'&&($('type').value='chaud');$('type').onchange();$('val').value=(w*h/1000).toFixed(2);}
+}
+
+function del(id){
+  if(!confirm('Supprimer cette ligne ?'))return;
+  data=data.filter(e=>e.id!==id);save();render();
+}
+
+function render(){
+  const now=new Date(),ym=now.toISOString().slice(0,7);
+  const m=data.filter(e=>e.date.startsWith(ym));
+  const sum=(a,f)=>a.filter(f).reduce((s,e)=>s+e.val,0);
+  const sc=(a,f)=>a.filter(f).reduce((s,e)=>s+cost(e),0);
+  const pk=sum(m,e=>e.type==='poele'),ck=sum(m,e=>e.type!=='poele');
+  const pc=sc(m,e=>e.type==='poele'),cc=sc(m,e=>e.type!=='poele');
+  $('m-cost').textContent=eur(pc+cc);
+  $('m-detail').textContent=`Poêle ${eur(pc)} · Clim ${eur(cc)}`;
+  $('m-poele').textContent=num(pk)+' kg';$('m-poele-c').textContent=eur(pc);
+  $('m-clim').textContent=num(ck)+' kWh';$('m-clim-c').textContent=eur(cc);
+
+  const y=now.getMonth()>=6?now.getFullYear():now.getFullYear()-1;
+  const s=data.filter(e=>e.date>=y+'-07-01');
+  $('season').innerHTML=['poele','chaud','froid'].map(t=>{
+    const a=s.filter(e=>e.type===t);
+    return `<div class="item"><span>${names[t]}</span><span>${num(a.reduce((x,e)=>x+e.val,0))} ${t==='poele'?'kg':'kWh'} · ${eur(a.reduce((x,e)=>x+cost(e),0))}</span></div>`;
+  }).join('');
+
+  $('list').innerHTML=[...data].sort((a,b)=>b.date.localeCompare(a.date)).map(e=>
+    `<div class="item"><div><span class="tag t-${e.type}">${names[e.type]}</span>${e.date.split('-').reverse().join('/')}<br><small>${num(e.val)} ${e.type==='poele'?'kg':'kWh'} · ${eur(cost(e))}${e.note?' · '+e.note:''}</small></div><button class="del" onclick="del(${e.id})">🗑</button></div>`
+  ).join('')||'<small>Aucune donnée.</small>';
+
+  $('p-elec').value=set.elec;$('p-sac').value=set.sac;$('p-kg').value=set.kg;
+  chart();
+}
+
+function chart(){
+  const c=$('chart'),r=window.devicePixelRatio||1;
+  c.width=c.clientWidth*r;c.height=200*r;
+  const g=c.getContext('2d');g.scale(r,r);
+  const W=c.clientWidth,H=200,months=[];
+  const d=new Date();d.setDate(1);
+  for(let i=11;i>=0;i--){const x=new Date(d.getFullYear(),d.getMonth()-i,1);months.push(x.toISOString().slice(0,7));}
+  const vals=months.map(k=>data.filter(e=>e.date.startsWith(k)).reduce((s,e)=>s+cost(e),0));
+  const max=Math.max(...vals,1),bw=W/12;
+  g.clearRect(0,0,W,H);g.font='10px sans-serif';g.textAlign='center';
+  vals.forEach((v,i)=>{
+    const h=(H-40)*v/max;
+    g.fillStyle='#0ea5e9';g.fillRect(i*bw+4,H-20-h,bw-8,h);
+    g.fillStyle='#94a3b8';g.fillText(months[i].slice(5),i*bw+bw/2,H-6);
+    if(v>0){g.fillStyle='#e2e8f0';g.fillText(Math.round(v),i*bw+bw/2,H-24-h);}
+  });
+}
+
+function saveSettings(){
+  set={elec:parseFloat($('p-elec').value)||0,sac:parseFloat($('p-sac').value)||0,kg:parseFloat($('p-kg').value)||15};
+  localStorage.setItem('conso_set',JSON.stringify(set));alert('Tarifs enregistrés ✓');render();
+}
+function exportData(){
+  const t=JSON.stringify({data,set});
+  navigator.clipboard.writeText(t).then(()=>alert('Sauvegarde copiée. Colle-la dans une note.')).catch(()=>prompt('Copie ce texte :',t));
+}
+function importData(){
+  const t=prompt('Colle la sauvegarde :');if(!t)return;
+  try{const o=JSON.parse(t);data=o.data||[];set=o.set||set;save();localStorage.setItem('conso_set',JSON.stringify(set));render();alert('Importé ✓');}
+  catch(e){alert('Sauvegarde invalide');}
+}
+function resetAll(){
+  if(confirm('Tout effacer ?')&&confirm('Vraiment ?')){data=[];save();render();}
+}
+
+$('date').value=new Date().toISOString().slice(0,10);
+render();
+</script>
+</body>
+</html>
