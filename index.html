@@ -55,7 +55,6 @@ small.m{color:var(--mut);font-size:12px}
 <body>
 <header>🔥❄️ Suivi Conso <span onclick="toggleTheme()">🌓</span></header>
 
-<!-- ACCUEIL -->
 <div id="tab-home" class="tab on">
   <div id="alertBox"></div>
   <div class="card"><h3>Ce mois-ci</h3><div class="big" id="mCost">0 €</div>
@@ -72,7 +71,6 @@ small.m{color:var(--mut);font-size:12px}
   <div class="card"><h3>Comparatif du chauffage (saison)</h3><div id="cmp"></div></div>
 </div>
 
-<!-- AJOUTER -->
 <div id="tab-add" class="tab">
   <div class="card">
     <h3 id="addTitle">Nouvelle entrée</h3>
@@ -120,7 +118,6 @@ small.m{color:var(--mut);font-size:12px}
   </div>
 </div>
 
-<!-- HISTORIQUE -->
 <div id="tab-hist" class="tab">
   <div class="seg" id="fPer">
     <button class="on" onclick="setF('per','all',this)">Tout</button>
@@ -137,7 +134,6 @@ small.m{color:var(--mut);font-size:12px}
   <div class="card"><div id="histTot" style="font-weight:700;margin-bottom:6px"></div><div id="histList"></div></div>
 </div>
 
-<!-- REGLAGES -->
 <div id="tab-set" class="tab">
   <div class="card">
     <h3>Tarifs</h3>
@@ -172,13 +168,12 @@ small.m{color:var(--mut);font-size:12px}
   <button onclick="show('hist',this)">Historique</button>
   <button onclick="show('set',this)">Réglages</button>
 </nav>
-
 <script>
 const $=id=>document.getElementById(id);
 const DEF={pKwh:0.2516,pHc:0,hcA:22,hcB:6,pSac:6.5,pKg:15,pKwhKg:4.8,cop:3.5,budget:0};
 let data=JSON.parse(localStorage.getItem('conso_data')||'[]');
 let set=Object.assign({},DEF,JSON.parse(localStorage.getItem('conso_set')||'{}'));
-let stock=JSON.parse(localStorage.getItem('conso_stock')||'[]'); // {id,date,sacs}
+let stock=JSON.parse(localStorage.getItem('conso_stock')||'[]');
 let editId=null,flt={per:'all',dev:'all'};
 const NAMES={chaud:'Clim chaud',froid:'Clim froid',poele:'Poêle'};
 const MONTHS=['jan','fév','mar','avr','mai','juin','juil','août','sep','oct','nov','déc'];
@@ -186,7 +181,6 @@ const MONTHS=['jan','fév','mar','avr','mai','juin','juil','août','sep','oct','
 if(localStorage.getItem('conso_theme')==='light')document.body.classList.add('light');
 function toggleTheme(){document.body.classList.toggle('light');localStorage.setItem('conso_theme',document.body.classList.contains('light')?'light':'dark');}
 
-// compat anciennes entrées (val)
 data.forEach(e=>{if(e.val!==undefined){if(e.type==='poele')e.kg=e.val;else e.kwh=e.val;delete e.val;}});
 
 function save(){localStorage.setItem('conso_data',JSON.stringify(data));}
@@ -256,10 +250,11 @@ function readForm(){
 }
 function addEntry(){
   const e=readForm();if(!e)return;
+  const wasEdit=!!editId;
   if(editId){data=data.map(x=>x.id===editId?e:x);}else data.push(e);
   save();cancelEdit(true);
-  alert(editId?'Modifié ✓':'Ajouté ✓');
-  editId=null;render();
+  alert(wasEdit?'Modifié ✓':'Ajouté ✓');
+  render();
 }
 function cancelEdit(silent){
   editId=null;
@@ -307,7 +302,6 @@ function render(){
   const m=sum(data.filter(e=>e.date.slice(0,7)===ym));
   $('mCost').textContent=fmt(m.c);
   $('mDetail').textContent=m.k.toFixed(1)+' kWh clim · '+m.g.toFixed(1)+' kg granulés';
-  // budget
   if(set.budget>0){
     const p=m.c/set.budget*100;
     $('budBar').style.width=Math.min(100,p)+'%';
@@ -315,13 +309,11 @@ function render(){
     $('budTxt').textContent='Budget : '+fmt(m.c)+' / '+fmt(set.budget)+' ('+Math.round(p)+' %)';
     $('alertBox').innerHTML=p>=100?'<div class="card warn">⚠️ Budget mensuel dépassé</div>':p>=80?'<div class="card warn">⚠️ Tu approches de ton budget mensuel</div>':'';
   }else{$('budBar').style.width='0';$('budTxt').textContent='';$('alertBox').innerHTML='';}
-  // saison
   const sy=seasonStart(now);
   const sdata=data.filter(e=>e.date>=sy+'-07-01'&&e.date<=(sy+1)+'-06-30');
   const y=sum(sdata);
   $('yCost').textContent=fmt(y.c);
   $('yDetail').textContent=y.k.toFixed(1)+' kWh clim · '+y.g.toFixed(1)+' kg granulés (saison '+sy+'-'+(sy+1)+')';
-  // stock
   const bought=stock.reduce((s,x)=>s+x.sacs,0)*set.pKg;
   if(bought>0){
     const used=data.filter(e=>e.type==='poele').reduce((s,e)=>s+e.kg,0);
@@ -331,7 +323,6 @@ function render(){
     const r=data.filter(e=>e.type==='poele'&&e.date>=ymd(d30)).reduce((s,e)=>s+e.kg,0)/30;
     $('stockTxt').textContent=r>0?'≈ '+Math.round(left/r)+' jours restants (rythme des 30 derniers jours : '+r.toFixed(1)+' kg/j)':'Pas assez de données pour estimer la durée.';
   }else{$('stock').textContent='—';$('stockTxt').textContent='Ajoute tes achats dans l\'onglet Ajouter.';}
-  // barres empilées
   const months=[];
   for(let i=11;i>=0;i--){const d=new Date(now.getFullYear(),now.getMonth()-i,1);months.push(d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'));}
   const parts=months.map(k=>{const l=data.filter(e=>e.date.slice(0,7)===k);
@@ -341,15 +332,11 @@ function render(){
     '<div class="bar"><span>'+Math.round(tot[i])+'</span><div class="st" style="height:'+(tot[i]/max*80)+'%">'+
     ['chaud','froid','poele'].map(t=>'<i class="c-'+t+'" style="height:'+(tot[i]?parts[i][t]/tot[i]*100:0)+'%"></i>').join('')+
     '</div><span>'+MONTHS[parseInt(k.slice(5))-1]+'</span></div>').join('');
-  // comparatif
-  const cc=sum(sdata.filter(e=>e.type==='chaud')),pp=sum(sdata.filter(e=>e.type==='poele'));
-  const heatC=cc.k>0?(set.pKwh/set.cop):null;           // € par kWh de chaleur clim
-  const heatP=set.pSac/set.pKg/set.pKwhKg;               // € par kWh de chaleur poêle
+  const heatP=set.pSac/set.pKg/set.pKwhKg;
   let h='<div class="item"><span>Poêle</span><span>'+(heatP*100).toFixed(1)+' c€/kWh chaleur</span></div>'+
         '<div class="item"><span>Clim (COP '+set.cop+')</span><span>'+((set.pKwh/set.cop)*100).toFixed(1)+' c€/kWh chaleur</span></div>';
   const best=heatP<set.pKwh/set.cop?'le poêle':'la clim';
   h+='<small class="m">Au COP réglé, '+best+' est le plus économique. Le COP de la clim baisse quand il fait très froid : ajuste-le selon la saison.</small>';
-  // température
   const wt=sdata.filter(e=>e.temp!==undefined&&e.type!=='poele');
   if(wt.length>=2){
     const cold=wt.filter(e=>e.temp<5),mild=wt.filter(e=>e.temp>=5);
@@ -378,4 +365,77 @@ function renderHist(){
     if(flt.per==='season')return e.date>=sy+'-07-01'&&e.date<=(sy+1)+'-06-30';
     return true;});
   l.sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id);
-  const s=sum(
+  const s=sum(l);
+  $('histTot').textContent=l.length?('Total : '+fmt(s.c)+' · '+s.k.toFixed(1)+' kWh · '+s.g.toFixed(1)+' kg'):'';
+  $('histList').innerHTML=l.length?l.map(e=>
+    '<div class="item"><div><span class="tag t-'+e.type+'">'+NAMES[e.type]+'</span>'+e.date.split('-').reverse().join('/')+
+    '<small>'+(e.type==='poele'?e.kg+' kg':e.kwh+' kWh')+' · '+fmt(cost(e))+(e.temp!==undefined?' · '+e.temp+' °C':'')+(e.note?' · '+e.note:'')+'</small></div>'+
+    '<div><button class="ib" onclick="editEntry('+e.id+')">✎</button><button class="ib d" onclick="delEntry('+e.id+')">✕</button></div></div>'
+  ).join(''):'<div style="color:var(--mut)">Aucune entrée</div>';
+}
+function saveSet(){
+  const g=i=>parseFloat($(i).value);
+  const n={pKwh:g('pKwh'),pHc:g('pHc')||0,hcA:g('hcA')||22,hcB:g('hcB')||6,pSac:g('pSac'),pKg:g('pKg'),pKwhKg:g('pKwhKg'),cop:g('cop'),budget:g('budget')||0};
+  if(!(n.pKwh>0&&n.pSac>0&&n.pKg>0&&n.pKwhKg>0&&n.cop>0))return alert('Valeurs invalides');
+  set=n;localStorage.setItem('conso_set',JSON.stringify(set));
+  alert('Enregistré ✓');render();
+}
+function markBackup(){localStorage.setItem('conso_lastbk',today());}
+function dl(name,text,mime){
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([text],{type:mime}));
+  a.download=name;document.body.appendChild(a);a.click();a.remove();
+}
+function exportFile(t){
+  if(t==='json'){dl('suivi-conso-'+today()+'.json',JSON.stringify({data,set,stock}),'application/json');}
+  else{
+    const rows=['date;appareil;kwh;kg;cout_eur;temp;note'];
+    [...data].sort((a,b)=>a.date.localeCompare(b.date)).forEach(e=>
+      rows.push([e.date,NAMES[e.type],e.kwh||'',e.kg||'',cost(e).toFixed(2).replace('.',','),e.temp!==undefined?e.temp:'','"'+(e.note||'').replace(/"/g,'""')+'"'].join(';')));
+    dl('suivi-conso-'+today()+'.csv','\ufeff'+rows.join('\n'),'text/csv');
+  }
+  markBackup();render();
+}
+function applyImport(o){
+  data=o.data||[];set=Object.assign({},DEF,o.set||{});stock=o.stock||[];
+  data.forEach(e=>{if(e.val!==undefined){if(e.type==='poele')e.kg=e.val;else e.kwh=e.val;delete e.val;}});
+  save();saveStock();localStorage.setItem('conso_set',JSON.stringify(set));
+  render();alert('Importé ✓');
+}
+function exportData(){
+  const t=JSON.stringify({data,set,stock});
+  markBackup();
+  if(navigator.clipboard)navigator.clipboard.writeText(t).then(()=>alert('Sauvegarde copiée. Colle-la dans une note.')).catch(()=>prompt('Copie ce texte :',t));
+  else prompt('Copie ce texte :',t);
+  render();
+}
+function importData(){
+  const t=prompt('Colle la sauvegarde :');if(!t)return;
+  try{applyImport(JSON.parse(t));}catch(e){alert('Sauvegarde invalide');}
+}
+function importFile(inp){
+  const f=inp.files[0];if(!f)return;
+  const r=new FileReader();
+  r.onload=()=>{try{applyImport(JSON.parse(r.result));}catch(e){alert('Fichier invalide');}};
+  r.readAsText(f);
+}
+function checkBackup(){
+  const lb=localStorage.getItem('conso_lastbk');
+  if(!data.length)return;
+  const days=lb?(new Date(today())-new Date(lb))/86400000:999;
+  if(days>=30&&!sessionStorage.getItem('bkAsked')){
+    sessionStorage.setItem('bkAsked','1');
+    setTimeout(()=>alert('📦 Pense à sauvegarder tes données (Réglages → Exporter).'),300);
+  }
+}
+function resetAll(){
+  if(confirm('Tout effacer ?')&&confirm('Vraiment ?')){data=[];stock=[];save();saveStock();render();}
+}
+
+$('date').value=today();
+typeChange();
+render();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
