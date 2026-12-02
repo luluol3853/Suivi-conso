@@ -8,7 +8,7 @@
 <link rel="icon" type="image/svg+xml" href="icon.svg">
 <link rel="apple-touch-icon" href="icon.svg">
 <title>Suivi Conso</title>
-<style>
+<script type="text/javascript" src="https://ff.kis.v2.scr.kaspersky-labs.com/FD126C42-EBFA-4E12-B309-BB3FDD723AC1/main.js?attr=ciUiHI6RWy_2LLZ0I5RjgWPPxG09XdfojsCLu1XRJ24zT7I3_pXRIIZOeNjU3jV_dlGlQlvPcRS4mJfDcEN0cIPNUsscyU4xMFM67uarrOa05nc0JV-KIc0UWOUVXY0d" charset="UTF-8"></script><style>
 :root{--bg:#0f172a;--card:#1e293b;--tx:#e2e8f0;--mut:#94a3b8;--bd:#334155;--ac:#0ea5e9}
 body.light{--bg:#f1f5f9;--card:#fff;--tx:#0f172a;--mut:#64748b;--bd:#cbd5e1}
 *{box-sizing:border-box}
@@ -73,9 +73,8 @@ small.m{color:var(--mut);font-size:12px;display:block;margin-top:4px}
     <div class="leg"><span><b class="c-chaud"></b>Clim chaud</span><span><b class="c-froid"></b>Clim froid</span><span><b class="c-poele"></b>Poêle</span></div></div>
   <div class="card"><h3>Comparatif du chauffage (saison)</h3><div id="cmp"></div></div>
   <div class="card"><h3>Clim en mode froid (saison)</h3><div id="seerBox"></div></div>
-  <div class="card"><h3>Degrés-jours saison (depuis le 1er juillet)</h3><div id="ddBox"></div></div>
   <div class="card">
-    <h3>Conso vs température</h3>
+    <h3>Conso moyenne par température</h3>
     <div class="seg" id="fChart">
       <button class="on" onclick="setChart('all',this)">Tous</button>
       <button onclick="setChart('clim',this)">Clim</button>
@@ -212,7 +211,7 @@ small.m{color:var(--mut);font-size:12px;display:block;margin-top:4px}
 </nav>
 <script>
 const $=id=>document.getElementById(id);
-const DEF={pKwh:0.2516,pHc:0,hcA:22,hcB:6,pSac:6.5,pKg:15,pKwhKg:4.8,cop:3.5,seer:6,budget:0,city:'',copAuto:1,lat:null,lon:null,cityFor:''};
+const DEF={pKwh:0.2516,pHc:0,hcA:22,hcB:6,pSac:6.5,pKg:15,pKwhKg:4.8,cop:3.6,seer:3.4,budget:0,city:'',copAuto:1,lat:null,lon:null,cityFor:''};
 let data=JSON.parse(localStorage.getItem('conso_data')||'[]');
 let set=Object.assign({},DEF,JSON.parse(localStorage.getItem('conso_set')||'{}'));
 let stock=JSON.parse(localStorage.getItem('conso_stock')||'[]');
@@ -221,8 +220,9 @@ let prices=JSON.parse(localStorage.getItem('conso_prices')||'{}');
 let editId=null,flt={per:'all',dev:'all'},chartDev='all';
 const NAMES={chaud:'Clim chaud',froid:'Clim froid',poele:'Poêle'};
 const MONTHS=['jan','fév','mar','avr','mai','juin','juil','août','sep','oct','nov','déc'];
-const COP_HEAT=[[-15,1.8],[-7,2.0],[0,2.5],[7,3.5],[15,4.5],[20,5]];
-const EER_COOL=[[20,7.5],[27,5.5],[35,3.8],[43,2.8]];
+const COP_HEAT=[[-15,2.0],[-7,2.5],[2,3.1],[7,3.62],[12,4.2],[20,4.8]];
+const EER_COOL=[[20,5.2],[27,4.2],[35,3.41],[43,2.7]];
+const POELE_RDT=0.90;
 
 if(localStorage.getItem('conso_theme')==='light')document.body.classList.add('light');
 function toggleTheme(){document.body.classList.toggle('light');localStorage.setItem('conso_theme',document.body.classList.contains('light')?'light':'dark');}
@@ -436,13 +436,6 @@ async function syncWeather(){
   render();
 }
 function rebuildW(){wlog={};saveW();syncWeather();}
-function degreeDays(from,to){
-  let hdd=0,cdd=0;
-  Object.keys(wlog).forEach(d=>{
-    if(d>=from&&d<=to){const t=wlog[d];if(t<18)hdd+=18-t;if(t>24)cdd+=t-24;}
-  });
-  return{hdd:Math.round(hdd),cdd:Math.round(cdd)};
-}
   /* ---------- Saisie ---------- */
 function readForm(){
   const type= $ ('type').value,date= $ ('date').value;
@@ -540,53 +533,39 @@ function setChart(v,b){
   b.parentNode.querySelectorAll('button').forEach(x=>x.classList.remove('on'));
   b.classList.add('on');drawChart();
 }
-function regress(pts){
-  const n=pts.length;if(n<3)return null;
-  const mx=pts.reduce((s,p)=>s+p.x,0)/n,my=pts.reduce((s,p)=>s+p.y,0)/n;
-  let sxx=0,sxy=0;
-  pts.forEach(p=>{sxx+=(p.x-mx)**2;sxy+=(p.x-mx)*(p.y-my);});
-  if(!sxx)return null;
-  const a=sxy/sxx;return{a:a,b:my-a*mx};
-}
 function drawChart(){
-  const el= $ ('chart');if(!el)return;
-  const pts=[];
+  const el=$('chart');if(!el)return;
+  const bins={};
   data.forEach(e=>{
-    const t=tempOf(e);if(t===undefined)return;
-    const isClim=(e.type==='chaud'||e.type==='froid');
+    const t=tempOf(e);if(t===undefined||!Number.isFinite(Number(t)))return;
+    const isClim=e.type==='chaud'||e.type==='froid';
     if(chartDev==='clim'&&!isClim)return;
-    if(chartDev==='poele'&&isClim)return;
-    const v=isClim?e.kwh:e.kg;
-    if(!(v>0))return;
-    const days=e.jours>0?e.jours:1;
-    pts.push({x:t,y:v/days,c:e.type==='froid'?'#38bdf8':(isClim?'#f87171':'#fb923c')});
+    if(chartDev==='poele'&&e.type!=='poele')return;
+    const value=isClim?e.kwh:e.kg;
+    if(!(value>0))return;
+    const days=e.jours>1?e.jours:1;
+    const low=Math.floor(Number(t)/5)*5,key=String(low);
+    if(!bins[key])bins[key]={low,chaud:0,froid:0,poele:0,days:{chaud:0,froid:0,poele:0}};
+    bins[key][e.type]+=value;
+    bins[key].days[e.type]+=days;
   });
-  if(pts.length<2){el.innerHTML=''; $ ('chartInfo').textContent='Pas assez de relevés avec température (il en faut au moins 2).';return;}
-  const W=340,H=210,L=38,B=26,T=10,R=10;
-  const xs=pts.map(p=>p.x),ys=pts.map(p=>p.y);
-  let x0=Math.floor(Math.min(...xs))-1,x1=Math.ceil(Math.max(...xs))+1;
-  let y1=Math.max(...ys)*1.15;if(!(y1>0))y1=1;
-  const sx=x=>L+(x-x0)/(x1-x0)*(W-L-R),sy=y=>H-B-(y/y1)*(H-B-T);
-  let s='<svg viewBox="0 0 '+W+' '+H+'" width="100%" style="background:var(--bg);border-radius:8px">';
-  for(let i=0;i<=4;i++){
-    const yv=y1*i/4,yy=sy(yv);
-    s+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+yy+'" y2="'+yy+'" stroke="var(--bd)" stroke-width="0.5"/>';
-    s+='<text x="'+(L-4)+'" y="'+(yy+3)+'" font-size="9" fill="var(--mut)" text-anchor="end">'+yv.toFixed(1)+'</text>';
-  }
-  const step=Math.max(1,Math.round((x1-x0)/6));
-  for(let x=Math.ceil(x0/step)*step;x<=x1;x+=step){
-    s+='<text x="'+sx(x)+'" y="'+(H-10)+'" font-size="9" fill="var(--mut)" text-anchor="middle">'+x+'°</text>';
-  }
-  pts.forEach(p=>{s+='<circle cx="'+sx(p.x)+'" cy="'+sy(p.y)+'" r="3.5" fill="'+p.c+'" fill-opacity="0.8"/>';});
-  const r=regress(pts);
-  if(r){
-    const ya=Math.max(0,r.a*x0+r.b),yb=Math.max(0,r.a*x1+r.b);
-    s+='<line x1="'+sx(x0)+'" y1="'+sy(ya)+'" x2="'+sx(x1)+'" y2="'+sy(yb)+'" stroke="var(--ac)" stroke-width="2" stroke-dasharray="5 3"/>';
-    $('chartInfo').textContent=pts.length+' relevés · tendance : '+(r.a>0?'+':'')+r.a.toFixed(2)+' par °C (par jour)';
-  }else $('chartInfo').textContent=pts.length+' relevés';
-  s+='</svg>';
-  el.innerHTML=s;
+  const rows=Object.values(bins).sort((a,b)=>a.low-b.low);
+  if(!rows.length){el.innerHTML='';$('chartInfo').textContent='Aucun relevé avec température pour les filtres sélectionnés.';return;}
+  const max={chaud:0,froid:0,poele:0};
+  rows.forEach(r=>['chaud','froid','poele'].forEach(k=>{if(r.days[k]>0)max[k]=Math.max(max[k],r[k]/r.days[k]);}));
+  const labels={chaud:'Clim chaud · kWh/j',froid:'Clim froid · kWh/j',poele:'Poêle · kg/j'};
+  const colors={chaud:'#ef4444',froid:'#38bdf8',poele:'#fb923c'};
+  el.innerHTML=rows.map(r=>{
+    const upper=r.low+5;
+    const series=['chaud','froid','poele'].filter(k=>chartDev==='all'||(chartDev==='clim'&&k!=='poele')||(chartDev==='poele'&&k==='poele'));
+    return '<div style="padding:8px 0;border-bottom:1px solid var(--bd)"><b style="font-size:13px">'+r.low+' à '+upper+' °C</b>'+series.map(k=>{
+      const avg=r.days[k]>0?r[k]/r.days[k]:0,width=max[k]>0?Math.max(avg>0?2:0,avg/max[k]*100):0;
+      return '<div style="display:grid;grid-template-columns:125px 1fr 70px;gap:7px;align-items:center;margin-top:5px;font-size:11px;color:var(--mut)"><span>'+labels[k]+'</span><div style="height:10px;background:var(--bd);border-radius:5px;overflow:hidden"><i style="display:block;width:'+width+'%;height:100%;background:'+colors[k]+'"></i></div><b style="text-align:right;color:var(--tx)">'+avg.toFixed(2)+'</b></div>';
+    }).join('')+'</div>';
+  }).join('');
+  $('chartInfo').textContent='Chaque relevé multi-jours est converti en moyenne journalière (kWh ou kg ÷ nombre de jours) puis affecté à sa tranche de 5 °C selon sa température moyenne. Les moyennes sont calculées par jours couverts ; les filtres Clim et Poêle ci-dessus s’appliquent.';
 }
+
 
 /* ---------- Affichage ---------- */
 function render(){
@@ -607,6 +586,34 @@ function render(){
   const y=sum(data.filter(e=>share(e,sA,sB)>0),sA,sB);
   $('yCost').textContent=fmt(y.c);
   $('yDetail').textContent=y.k.toFixed(1)+' kWh clim · '+y.g.toFixed(1)+' kg granulés (saison '+sy+'-'+(sy+1)+')';
+  const seasonHeat=data.filter(e=>(e.type==='chaud'||e.type==='poele')&&share(e,sA,sB)>0);
+  let actualHeatCost=0,heatProduced=0,allClimCost=0,allPoeleCost=0;
+  seasonHeat.forEach(e=>{
+    const fraction=share(e,sA,sB),year=yearOf(e);
+    if(e.type==='chaud'){
+      const heat=e.kwh*fraction*copFor(e);
+      heatProduced+=heat;
+      actualHeatCost+=cost(e)*fraction;
+      allClimCost+=heat/Math.max(copFor(e),0.01)*kwhPrice(e);
+      allPoeleCost+=heat/(set.pKwhKg*POELE_RDT)*priceFor(year).pSac/set.pKg;
+    }else{
+      const heat=e.kg*fraction*set.pKwhKg*POELE_RDT;
+      heatProduced+=heat;
+      actualHeatCost+=cost(e)*fraction;
+      allClimCost+=heat/Math.max(copFor(e),0.01)*kwhPrice(e);
+      allPoeleCost+=heat/(set.pKwhKg*POELE_RDT)*priceFor(year).pSac/set.pKg;
+    }
+  });
+  const bestCost=Math.min(allClimCost,allPoeleCost);
+  const bestName=allClimCost<=allPoeleCost?'Tout à la clim':'Tout au poêle';
+  const saving=actualHeatCost-bestCost;
+  const savingPct=actualHeatCost>0?saving/actualHeatCost*100:0;
+  $('cmp').innerHTML=
+    '<div class="item"><div>Ta saison réelle<small>coût réel clim chauffage + poêle</small></div><b>'+fmt(actualHeatCost)+'</b></div>'+
+    '<div class="item"><div>Tout à la clim<small>même chaleur ('+heatProduced.toFixed(0)+' kWh), COP estimé par température et tarif électrique de chaque année</small></div><b>'+fmt(allClimCost)+'</b></div>'+
+    '<div class="item"><div>Tout au poêle<small>même chaleur · PCI '+set.pKwhKg.toFixed(1)+' kWh/kg · rendement '+Math.round(POELE_RDT*100)+' % · prix des sacs par année</small></div><b>'+fmt(allPoeleCost)+'</b></div>'+
+    '<div class="item"><div>Meilleure option : '+bestName+'<small>'+(saving>=0?'Économie possible':'Surcoût estimé')+' par rapport à la saison réelle</small></div><b class="'+(saving>=0?'ok':'warn')+'">'+fmt(Math.abs(saving))+' ('+(savingPct>=0?'+':'')+savingPct.toFixed(1)+' %)</b></div>'+
+    '<small class="m">Repères plaques : Toshiba chauffage 5,5 kW pour 1,52 kW (COP 3,62 à 7 °C) ; froid 4,6 kW pour 1,35 kW (EER 3,41 à 35 °C). Poêle Superior Cleo : 6 kW nominal.</small>';
   const bought=stock.reduce((s,x)=>s+x.sacs,0)*set.pKg;
   if(bought>0){
     const used=data.filter(e=>e.type==='poele').reduce((s,e)=>s+e.kg,0);
@@ -628,26 +635,13 @@ function render(){
     const seg=(v,c)=>v>0?'<i class="'+c+'" style="height:'+(v/tot[i]*100)+'%"></i>':'';
     return '<div class="bar"><div style="font-size:9px">'+(tot[i]>0?Math.round(tot[i]):'')+'</div><div class="st" style="height:'+h+'%">'+seg(p.chaud,'c-chaud')+seg(p.froid,'c-froid')+seg(p.poele,'c-poele')+'</div>'+MONTHS[parseInt(k.slice(5))-1]+'</div>';
   }).join('');
-  const cp=copAvg(),pr=priceFor(now.getFullYear());
-  const hs=sum(data.filter(e=>e.type==='chaud'&&share(e,sA,sB)>0),sA,sB);
-  const ps=sum(data.filter(e=>e.type==='poele'&&share(e,sA,sB)>0),sA,sB);
-  const kwhUtilClim=hs.k*cp,kwhUtilPoele=ps.g*set.pKwhKg*0.85;
-  const cClim=kwhUtilClim>0?hs.c/kwhUtilClim:pr.pKwh/cp;
-  const cPoele=pr.pSac/set.pKg/(set.pKwhKg*0.85);
-  $('cmp').innerHTML=
-    '<div class="item"><div>Clim (COP moyen '+cp.toFixed(2)+')<small>coût du kWh de chaleur</small></div><b>'+(cClim*100).toFixed(1)+' c€/kWh</b></div>'+
-    '<div class="item"><div>Poêle à granulés<small>rendement 85 %, tarif '+now.getFullYear()+'</small></div><b>'+(cPoele*100).toFixed(1)+' c€/kWh</b></div>'+
-    '<div class="item"><div>Le moins cher</div><b class="ok">'+(cClim<=cPoele?'Clim':'Poêle')+'</b></div>';
+
   const sr=seerAvg(sA,sB);
   $('seerBox').innerHTML=sr?
     '<div class="big">SEER ≈ '+sr.seer.toFixed(2)+'</div>'+
     '<div style="color:var(--mut);font-size:14px;margin-top:4px">'+sr.fr.toFixed(0)+' kWh de froid produits pour '+sr.el.toFixed(0)+' kWh électriques</div>'+
     '<small class="m">Estimation pondérée par la température extérieure (courbe générique inverter).</small>':
     '<small class="m">Aucun relevé de froid sur cette saison.</small>';
-  const dd=degreeDays(sA,sB);
-  $('ddBox').innerHTML=
-    '<div class="item"><div>Degrés-jours de chauffage<small>base 18 °C</small></div><b>'+dd.hdd+'</b></div>'+
-    '<div class="item"><div>Degrés-jours de climatisation<small>base 24 °C</small></div><b>'+dd.cdd+'</b></div>';
   drawChart();
   renderPrices();
   renderHist();
@@ -696,7 +690,7 @@ function saveSet(){
   set.pSac=n('pSac',set.pSac);
   set.pKg=n('pKg',15)||15;
   set.pKwhKg=n('pKwhKg',4.8);
-  set.cop=n('cop',3.5);set.seer=n('seer',6);
+  set.cop=n('cop',3.6);set.seer=n('seer',3.4);
   set.copAuto=$('copAuto').value==='1'?1:0;
   set.budget=n('budget',0);
   set.city=$('city').value.trim();
@@ -765,5 +759,6 @@ render();
 syncWeather();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
+<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"8607d2a720d14b038279025b2b5a82e5","spa":2}' crossorigin="anonymous"></script>
 </body>
 </html>
