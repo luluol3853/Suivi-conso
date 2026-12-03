@@ -50,6 +50,10 @@ small.m{color:var(--mut);font-size:12px;display:block;margin-top:4px}
 .seg{display:flex;gap:6px;margin-bottom:10px}
 .seg button{flex:1;padding:8px 2px;border:1px solid var(--bd);border-radius:8px;background:none;color:var(--mut);font-size:12px}
 .seg button.on{background:var(--ac);color:#fff;border-color:var(--ac)}
+.clean-badge{display:inline-block;border-radius:999px;padding:4px 9px;font-size:12px;font-weight:700}
+.clean-green{background:#14532d;color:#bbf7d0}.clean-orange{background:#78350f;color:#fde68a}.clean-red{background:#7f1d1d;color:#fecaca}
+.clean-status{padding:10px 0;border-bottom:1px solid var(--bd)}.clean-status:last-child{border:0}
+.clean-status-head{display:flex;justify-content:space-between;align-items:center;gap:8px}.clean-history{margin-top:10px}
 </style>
 </head>
 <body>
@@ -66,6 +70,15 @@ small.m{color:var(--mut);font-size:12px;display:block;margin-top:4px}
     <div id="yDetail" style="color:var(--mut);font-size:14px;margin-top:4px"></div></div>
   <div class="card"><h3>Stock de granulés</h3><div class="big" id="stock">—</div>
     <small class="m" id="stockTxt"></small></div>
+  <div class="card" id="cleanCard">
+    <h3>🧹 Nettoyage poêle</h3>
+    <div id="cleanStatus"></div>
+    <label>Date du nettoyage</label><input type="date" id="cleanDate">
+    <label>Type</label><select id="cleanType"><option value="petit">Petit nettoyage</option><option value="gros">Gros nettoyage</option></select>
+    <label>Note (facultatif)</label><input type="text" id="cleanNote" maxlength="240" placeholder="Ex. vitre, creuset…">
+    <button class="main" onclick="addCleaning()">Enregistrer le nettoyage</button>
+    <div class="clean-history" id="cleanHistory"></div>
+  </div>
   <div class="card"><h3>Coût par mois (12 derniers)</h3><div class="bars" id="bars"></div>
     <div class="leg"><span><b class="c-chaud"></b>Clim chaud</span><span><b class="c-froid"></b>Clim froid</span><span><b class="c-poele"></b>Poêle</span></div></div>
   <div class="card"><h3>Comparatif du chauffage (saison)</h3><div id="cmp"></div></div>
@@ -171,6 +184,9 @@ small.m{color:var(--mut);font-size:12px;display:block;margin-top:4px}
       <option value="0">Manuel (valeurs ci-dessus)</option>
     </select>
     <label>Budget mensuel (€, 0 = aucun)</label><input type="number" id="budget" inputmode="decimal" step="1">
+    <h3 style="margin-top:18px">Entretien du poêle</h3>
+    <label>Intervalle petit nettoyage (jours)</label><input type="number" id="cleanPetit" inputmode="numeric" min="1" step="1">
+    <label>Intervalle gros nettoyage (jours)</label><input type="number" id="cleanGros" inputmode="numeric" min="1" step="1">
     <label>Ville pour la météo (si GPS refusé)</label>
     <input type="text" id="city" placeholder="ex : Lyon">
     <small class="m" id="wInfo">Journal météo : chargement…</small>
@@ -208,12 +224,14 @@ small.m{color:var(--mut);font-size:12px;display:block;margin-top:4px}
 </nav>
 <script>
 const $=id=>document.getElementById(id);
-const DEF={pKwh:0.2516,pHc:0,hcA:22,hcB:6,pSac:6.5,pKg:15,pKwhKg:4.8,cop:3.6,seer:3.4,budget:0,city:'',copAuto:1,lat:null,lon:null,cityFor:''};
+const DEF={pKwh:0.2516,pHc:0,hcA:22,hcB:6,pSac:6.5,pKg:15,pKwhKg:4.8,cop:3.6,seer:3.4,budget:0,city:'',copAuto:1,lat:null,lon:null,cityFor:'',cleanPetit:3,cleanGros:30};
 let data=JSON.parse(localStorage.getItem('conso_data')||'[]');
 let set=Object.assign({},DEF,JSON.parse(localStorage.getItem('conso_set')||'{}'));
 let stock=JSON.parse(localStorage.getItem('conso_stock')||'[]');
 let wlog=JSON.parse(localStorage.getItem('conso_wlog')||'{}');
 let prices=JSON.parse(localStorage.getItem('conso_prices')||'{}');
+let cleanings=JSON.parse(localStorage.getItem('conso_clean')||'[]');
+if(!Array.isArray(cleanings))cleanings=[];
 let editId=null,flt={per:'all',dev:'all'},chartDev='all';
 const NAMES={chaud:'Clim chaud',froid:'Clim froid',poele:'Poêle'};
 const MONTHS=['jan','fév','mar','avr','mai','juin','juil','août','sep','oct','nov','déc'];
@@ -231,8 +249,36 @@ function saveStock(){localStorage.setItem('conso_stock',JSON.stringify(stock));}
 function saveW(){localStorage.setItem('conso_wlog',JSON.stringify(wlog));}
 function saveSetLS(){localStorage.setItem('conso_set',JSON.stringify(set));}
 function savePrices(){localStorage.setItem('conso_prices',JSON.stringify(prices));}
+function saveCleanings(){localStorage.setItem('conso_clean',JSON.stringify(cleanings));}
 function ymd(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
 function today(){return ymd(new Date());}
+function dateDiff(from,to){return Math.floor((Date.parse(to+'T00:00:00Z')-Date.parse(from+'T00:00:00Z'))/86400000);}
+function latestCleaning(type){return cleanings.filter(c=>c.type===type).sort((a,b)=>b.date.localeCompare(a.date)||Number(b.id)-Number(a.id))[0]||null;}
+function addCleaning(){
+  const date=$('cleanDate').value||today(),type=$('cleanType').value,note=$('cleanNote').value.trim();
+  if(!['petit','gros'].includes(type))return alert('Type de nettoyage invalide');
+  cleanings.push({id:Date.now(),type,date,note});saveCleanings();
+  $('cleanDate').value=today();$('cleanNote').value='';renderCleanings();
+}
+function delCleaning(id){
+  if(!confirm('Supprimer ce nettoyage ?'))return;
+  cleanings=cleanings.filter(c=>String(c.id)!==String(id));saveCleanings();renderCleanings();
+}
+function renderCleanings(){
+  const configs=[['petit','Petit nettoyage','cleanPetit'],['gros','Gros nettoyage','cleanGros']];
+  $('cleanStatus').innerHTML=configs.map(([type,label,key])=>{
+    const interval=Math.max(1,parseInt(set[key])|| (type==='petit'?3:30)),last=latestCleaning(type);
+    const elapsed=last?Math.max(0,dateDiff(last.date,today())):null,remaining=last?interval-elapsed:null;
+    const cls=!last||remaining<=0?'clean-red':remaining<=Math.max(1,Math.ceil(interval*.2))?'clean-orange':'clean-green';
+    const state=!last?'À planifier':remaining<=0?'En retard':remaining<=Math.max(1,Math.ceil(interval*.2))?'Bientôt':'À jour';
+    const lastText=last?last.date+' · '+elapsed+' j écoulé'+(elapsed>1?'s':''):'Aucun enregistré';
+    const due=last?(remaining<=0?'Échéance dépassée de '+Math.abs(remaining)+' j':'Prochaine échéance : '+addDays(last.date,interval)+' (dans '+remaining+' j)'):'Ajoute un premier nettoyage';
+    return '<div class="clean-status"><div class="clean-status-head"><b>'+label+'</b><span class="clean-badge '+cls+'">'+state+'</span></div><small class="m">Dernier : '+lastText+' · '+due+'</small></div>';
+  }).join('');
+  const list=cleanings.slice().sort((a,b)=>b.date.localeCompare(a.date)||Number(b.id)-Number(a.id));
+  $('cleanHistory').innerHTML='<h3 style="margin:12px 0 4px">Historique</h3>'+(list.length?list.map(c=>'<div class="item"><div><b>'+ (c.type==='gros'?'Gros':'Petit')+' nettoyage</b><small>'+c.date+(c.note?' · '+escapeHtml(c.note):'')+'</small></div><button class="ib d" aria-label="Supprimer ce nettoyage" data-id="'+escapeHtml(c.id)+'" onclick="delCleaning(this.dataset.id)">✕</button></div>').join(''):'<small class="m">Aucun nettoyage enregistré.</small>');
+}
+function escapeHtml(value){return String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function show(t,b){
   document.querySelectorAll('.tab').forEach(e=>e.classList.remove('on'));
   $('tab-'+t).classList.add('on');
@@ -670,6 +716,7 @@ function render(){
     '<small class="m">Estimation pondérée par la température extérieure (courbe générique inverter).</small>':
     '<small class="m">Aucun relevé de froid sur cette saison.</small>';
   drawChart();
+  renderCleanings();
   renderPrices();
   renderHist();
   const set2=(id,v)=>{if($(id)&&document.activeElement!==$(id))$(id).value=v;};
@@ -677,6 +724,7 @@ function render(){
   set2('pSac',set.pSac);set2('pKg',set.pKg);set2('pKwhKg',set.pKwhKg);
   set2('cop',set.cop);set2('seer',set.seer);set2('copAuto',set.copAuto?'1':'0');
   set2('budget',set.budget||'');set2('city',set.city||'');
+  set2('cleanPetit',set.cleanPetit||3);set2('cleanGros',set.cleanGros||30);
   const lb=localStorage.getItem('conso_lastbk');
   $('lastBk').textContent=lb?'Dernière sauvegarde : '+lb:'Aucune sauvegarde faite pour l\'instant.';
 }
@@ -720,6 +768,8 @@ function saveSet(){
   set.cop=n('cop',3.6);set.seer=n('seer',3.4);
   set.copAuto=$('copAuto').value==='1'?1:0;
   set.budget=n('budget',0);
+  set.cleanPetit=Math.max(1,Math.floor(n('cleanPetit',3)));
+  set.cleanGros=Math.max(1,Math.floor(n('cleanGros',30)));
   set.city=$('city').value.trim();
   saveSetLS();
   alert('Réglages enregistrés ✓');
@@ -728,7 +778,7 @@ function saveSet(){
 }
 
 /* ---------- Sauvegardes ---------- */
-function bundle(){return{v:3,data:data,set:set,stock:stock,wlog:wlog,prices:prices};}
+function bundle(){return{v:4,data:data,set:set,stock:stock,wlog:wlog,prices:prices,clean:cleanings};}
 function stamp(){
   const d=new Date();
   localStorage.setItem('conso_lastbk',d.toLocaleDateString('fr-FR')+' '+d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}));
@@ -760,7 +810,8 @@ function applyImport(o){
   data=o.data;
   set=Object.assign({},DEF,o.set||{});
   stock=o.stock||[];wlog=o.wlog||{};prices=o.prices||{};
-  save();saveSetLS();saveStock();saveW();savePrices();
+  cleanings=Array.isArray(o.clean)?o.clean:[];
+  save();saveSetLS();saveStock();saveW();savePrices();saveCleanings();
   alert('Import réussi ✓');location.reload();
 }
 function importData(){
@@ -776,12 +827,13 @@ function importFile(inp){
 function resetAll(){
   if(!confirm('Tout effacer définitivement ?'))return;
   if(!confirm('Vraiment sûr ? Pense à exporter avant.'))return;
-  ['conso_data','conso_set','conso_stock','conso_wlog','conso_prices','conso_lastbk'].forEach(k=>localStorage.removeItem(k));
+  ['conso_data','conso_set','conso_stock','conso_wlog','conso_prices','conso_clean','conso_lastbk'].forEach(k=>localStorage.removeItem(k));
   location.reload();
 }
 
 /* ---------- Démarrage ---------- */
 $('date').value=today();
+$('cleanDate').value=today();
 typeChange();
 render();
 setTimeout(()=>syncWeather(),0);
