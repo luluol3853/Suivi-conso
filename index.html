@@ -78,22 +78,10 @@ small.m{color:var(--mut);font-size:12px;display:block;margin-top:4px}
     <small class="m" id="stockTxt"></small><div id="stockAlert"></div></div>
   <div class="card" id="cleanCard">
     <h3>🧹 Nettoyage poêle</h3>
-    <div id="cleanStatus"></div><div id="burnSinceClean"></div>
-    <label>Date du nettoyage</label><input type="date" id="cleanDate">
-    <label>Type</label><select id="cleanType"><option value="petit">Petit nettoyage</option><option value="gros">Gros nettoyage</option></select>
-    <label>Note (facultatif)</label><input type="text" id="cleanNote" maxlength="240" placeholder="Ex. vitre, creuset…">
-    <button class="main" onclick="addCleaning()">Enregistrer le nettoyage</button>
-    <div class="clean-history" id="cleanHistory"></div>
+    <div id="cleanStatus"></div><div id="burnSinceClean"></div><div class="clean-history" id="cleanHistory"></div>
   </div>
-  <div class="card" id="filterCard"><h3>🧊 Filtres de clim</h3><div id="filterStatus"></div>
-    <label>Date du dernier nettoyage des filtres</label><input type="date" id="filterDate"><label>Note (facultatif)</label><input type="text" id="filterNote" maxlength="240" placeholder="Ex. unité intérieure salon">
-    <button class="main" onclick="addFilterCleaning()">Enregistrer le nettoyage des filtres</button><div id="filterHistory" class="clean-history"></div></div>
-  <div class="card" id="annualCard"><h3>🛠 Entretien annuel du poêle</h3><div id="annualStatus"></div>
-    <label>Date du passage</label><input type="date" id="maintDate"><label>Intervention</label><select id="maintKind"><option>Ramonage</option><option>Révision poêle</option><option>Ramonage + révision</option></select>
-    <label>Note (facultatif)</label><input type="text" id="maintNote" maxlength="240"><button class="main" onclick="addMaintenance()">Enregistrer le passage</button><div id="maintHistory" class="clean-history"></div></div>
-  <div class="card"><h3>🔥 Incidents & réglages du poêle</h3>
-    <label>Date</label><input type="date" id="incidentDate"><label>Type</label><select id="incidentType"><option value="combustion">Mauvaise combustion</option><option value="tirage">Réglage tirage</option><option value="lot">Lot de granulés</option><option value="autre">Autre</option></select>
-    <label>Note</label><input type="text" id="incidentNote" maxlength="300"><button class="main" onclick="addIncident()">Ajouter au journal</button><div id="incidentHistory" class="clean-history"></div></div>
+  <div class="card" id="filterCard"><h3>🧊 Filtres de clim</h3><div id="filterStatus"></div><div id="filterHistory" class="clean-history"></div></div>
+  <div class="card" id="annualCard"><h3>🛠 Entretien annuel du poêle</h3><div id="annualStatus"></div><div id="maintHistory" class="clean-history"></div></div>
   <div class="card"><h3>Coût par mois (12 derniers)</h3><div class="bars" id="bars"></div>
     <div class="leg"><span><b class="c-chaud"></b>Clim chaud</span><span><b class="c-froid"></b>Clim froid</span><span><b class="c-poele"></b>Poêle</span></div></div>
   <div class="card"><h3>Comparatif du chauffage (saison)</h3><div id="cmp"></div><div id="unitCosts"></div></div>
@@ -166,6 +154,22 @@ small.m{color:var(--mut);font-size:12px;display:block;margin-top:4px}
     <label>Fournisseur (facultatif)</label><input type="text" id="buySupplier" maxlength="100">
     <button class="sec" onclick="addStock()">Ajouter au stock</button><div id="purchaseHistory"></div>
   </div>
+  <div class="card" id="cleanEntryCard">
+    <h3>🧹 Nettoyage poêle</h3>
+    <label>Date du nettoyage</label><input type="date" id="cleanDate">
+    <label>Type</label><select id="cleanType"><option value="petit">Petit nettoyage</option><option value="gros">Gros nettoyage</option></select>
+    <label>Note (facultatif)</label><input type="text" id="cleanNote" maxlength="240" placeholder="Ex. vitre, creuset…">
+    <button class="main" onclick="addCleaning()">Enregistrer le nettoyage</button>
+  </div>
+  <div class="card" id="filterEntryCard"><h3>🧊 Filtres de clim</h3>
+    <label>Date du dernier nettoyage des filtres</label><input type="date" id="filterDate"><label>Note (facultatif)</label><input type="text" id="filterNote" maxlength="240" placeholder="Ex. unité intérieure salon">
+    <button class="main" onclick="addFilterCleaning()">Enregistrer le nettoyage des filtres</button></div>
+  <div class="card" id="annualEntryCard"><h3>🛠 Entretien annuel du poêle</h3>
+    <label>Date du passage</label><input type="date" id="maintDate"><label>Intervention</label><select id="maintKind"><option>Ramonage</option><option>Révision poêle</option><option>Ramonage + révision</option></select>
+    <label>Note (facultatif)</label><input type="text" id="maintNote" maxlength="240"><button class="main" onclick="addMaintenance()">Enregistrer le passage</button></div>
+  <div class="card" id="incidentEntryCard"><h3>🔥 Incidents & réglages du poêle</h3>
+    <label>Date</label><input type="date" id="incidentDate"><label>Type</label><select id="incidentType"><option value="combustion">Mauvaise combustion</option><option value="tirage">Réglage tirage</option><option value="lot">Lot de granulés</option><option value="autre">Autre</option></select>
+    <label>Note</label><input type="text" id="incidentNote" maxlength="300"><button class="main" onclick="addIncident()">Ajouter au journal</button><div id="incidentHistory" class="clean-history"></div></div>
 </div>
 
 <div id="tab-hist" class="tab">
@@ -256,7 +260,7 @@ small.m{color:var(--mut);font-size:12px;display:block;margin-top:4px}
 <div id="undoDock" class="undo-dock" style="display:none"><button class="sec" onclick="undoLast()">↶ Annuler</button></div>
 <nav>
   <button class="on" onclick="show('home',this)">Accueil</button>
-  <button onclick="show('add',this)">Ajouter</button>
+  <button onclick="show('add',this)">Saisie</button>
   <button onclick="show('hist',this)">Historique</button>
   <button onclick="show('set',this)">Réglages</button>
 </nav>
@@ -776,7 +780,7 @@ function render(){
     const from14=addDays(today(),-13),used14=sum(data.filter(e=>e.type==='poele'),from14,today()).g,rate=used14/14,sacsLeft=left/set.pKg;
     $('stockTxt').textContent=rate>0?'≈ '+Math.floor(left/rate)+' jours restants · rupture estimée vers le '+addDays(today(),Math.max(0,Math.floor(left/rate)))+' (moyenne 14 j : '+rate.toFixed(2)+' kg/j)':'Pas assez de données récentes pour estimer la rupture.';
     const threshold=Math.max(0,Number(set.stockLimit)||0);$('stockAlert').innerHTML=threshold>0&&sacsLeft<threshold?'<div class="hint warn">⚠️ Stock bas : '+sacsLeft.toFixed(1)+' sacs, sous le seuil de '+threshold+' sacs.</div>':'';
-  }else{ $('stock').textContent='—';$('stockTxt').textContent='Ajoute tes achats dans l\'onglet Ajouter.';$('stockAlert').innerHTML='';}
+  }else{ $('stock').textContent='—';$('stockTxt').textContent='Ajoute tes achats dans l\'onglet Saisie.';$('stockAlert').innerHTML='';}
 
   const months=[];
   for(let i=11;i>=0;i--){const d=new Date(now.getFullYear(),now.getMonth()-i,1);months.push(d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'));}
