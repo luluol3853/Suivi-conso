@@ -6,8 +6,11 @@
 <meta name="theme-color" content="#1e293b">
 <title>Suivi Conso</title>
 <style>
-:root{--bg:#0f172a;--card:#1e293b;--tx:#e2e8f0;--mut:#94a3b8;--bd:#334155;--ac:#0ea5e9}
+:root{color-scheme:dark;--bg:#0f172a;--card:#1e293b;--tx:#e2e8f0;--mut:#94a3b8;--bd:#334155;--ac:#0ea5e9}
+@media(prefers-color-scheme:light){:root:not(.theme-dark){color-scheme:light;--bg:#f1f5f9;--card:#fff;--tx:#0f172a;--mut:#64748b;--bd:#cbd5e1}}
+:root.theme-light{color-scheme:light;--bg:#f1f5f9;--card:#fff;--tx:#0f172a;--mut:#64748b;--bd:#cbd5e1}
 body.light{--bg:#f1f5f9;--card:#fff;--tx:#0f172a;--mut:#64748b;--bd:#cbd5e1}
+@media print{nav,header,button,input,select,.no-print{display:none!important}body{background:#fff;color:#111;padding:0}.card{break-inside:avoid;border:1px solid #ccc;background:#fff;color:#111}.tab{display:block!important}}
 *{box-sizing:border-box}
 body{margin:0;font-family:system-ui,sans-serif;background:var(--bg);color:var(--tx);padding-bottom:70px}
 header{background:var(--card);padding:14px 16px;font-size:20px;font-weight:700;position:sticky;top:0;z-index:5;display:flex;justify-content:space-between}
@@ -64,25 +67,31 @@ small.m{color:var(--mut);font-size:12px;display:block;margin-top:4px}
   <div class="card"><h3>Ce mois-ci</h3><div class="big" id="mCost">0 €</div>
     <div id="mDetail" style="color:var(--mut);font-size:14px;margin-top:4px"></div>
     <div class="pbar"><div id="budBar" style="width:0"></div></div>
-    <small class="m" id="budTxt"></small>
+    <small class="m" id="budTxt"></small><div id="budgetExtra"></div>
   </div>
   <div class="card"><h3>Saison (1er juillet → 30 juin)</h3><div class="big" id="yCost">0 €</div>
     <div id="yDetail" style="color:var(--mut);font-size:14px;margin-top:4px"></div></div>
   <div class="card"><h3>Stock de granulés</h3><div class="big" id="stock">—</div>
-    <small class="m" id="stockTxt"></small></div>
+    <small class="m" id="stockTxt"></small><div id="stockAlert"></div></div>
   <div class="card" id="cleanCard">
     <h3>🧹 Nettoyage poêle</h3>
-    <div id="cleanStatus"></div>
+    <div id="cleanStatus"></div><div id="burnSinceClean"></div>
     <label>Date du nettoyage</label><input type="date" id="cleanDate">
     <label>Type</label><select id="cleanType"><option value="petit">Petit nettoyage</option><option value="gros">Gros nettoyage</option></select>
     <label>Note (facultatif)</label><input type="text" id="cleanNote" maxlength="240" placeholder="Ex. vitre, creuset…">
     <button class="main" onclick="addCleaning()">Enregistrer le nettoyage</button>
     <div class="clean-history" id="cleanHistory"></div>
   </div>
+  <div class="card" id="filterCard"><h3>🧊 Filtres de clim</h3><div id="filterStatus"></div>
+    <label>Date du dernier nettoyage des filtres</label><input type="date" id="filterDate"><label>Note (facultatif)</label><input type="text" id="filterNote" maxlength="240" placeholder="Ex. unité intérieure salon">
+    <button class="main" onclick="addFilterCleaning()">Enregistrer le nettoyage des filtres</button><div id="filterHistory" class="clean-history"></div></div>
+  <div class="card" id="annualCard"><h3>🛠 Entretien annuel du poêle</h3><div id="annualStatus"></div>
+    <label>Date du passage</label><input type="date" id="maintDate"><label>Intervention</label><select id="maintKind"><option>Ramonage</option><option>Révision poêle</option><option>Ramonage + révision</option></select>
+    <label>Note (facultatif)</label><input type="text" id="maintNote" maxlength="240"><button class="main" onclick="addMaintenance()">Enregistrer le passage</button><div id="maintHistory" class="clean-history"></div></div>
   <div class="card"><h3>Coût par mois (12 derniers)</h3><div class="bars" id="bars"></div>
     <div class="leg"><span><b class="c-chaud"></b>Clim chaud</span><span><b class="c-froid"></b>Clim froid</span><span><b class="c-poele"></b>Poêle</span></div></div>
-  <div class="card"><h3>Comparatif du chauffage (saison)</h3><div id="cmp"></div></div>
-  <div class="card"><h3>Clim en mode froid (saison)</h3><div id="seerBox"></div></div>
+  <div class="card"><h3>Comparatif du chauffage (saison)</h3><div id="cmp"></div><div id="unitCosts"></div></div>
+  <div class="card"><h3>Clim en mode froid (saison)</h3><div id="seerBox"></div><div id="seerDrift"></div></div>
   <div class="card">
     <h3>Conso moyenne par température</h3>
     <div class="seg" id="fChart">
@@ -138,7 +147,7 @@ small.m{color:var(--mut);font-size:12px;display:block;margin-top:4px}
     <small class="m" id="tempInfo">Vide = moyenne prise dans le journal météo.</small>
     <label>Note (facultatif)</label>
     <input type="text" id="note">
-    <button class="main" id="addBtn" onclick="addEntry()">Ajouter</button>
+    <div class="row"><button class="sec" onclick="duplicateEntry(true)">Même chose qu’hier</button><button class="sec" onclick="duplicateEntry(false)">Dupliquer le dernier relevé</button></div><button class="main" id="addBtn" onclick="addEntry()">Ajouter</button>
     <button class="sec" id="cancelBtn" style="display:none" onclick="cancelEdit()">Annuler la modification</button>
   </div>
   <div class="card">
@@ -187,6 +196,13 @@ small.m{color:var(--mut);font-size:12px;display:block;margin-top:4px}
     <h3 style="margin-top:18px">Entretien du poêle</h3>
     <label>Intervalle petit nettoyage (jours)</label><input type="number" id="cleanPetit" inputmode="numeric" min="1" step="1">
     <label>Intervalle gros nettoyage (jours)</label><input type="number" id="cleanGros" inputmode="numeric" min="1" step="1">
+    <h3 style="margin-top:18px">Alertes et apparence</h3>
+    <label>Seuil granulés depuis gros nettoyage (kg, 0 = désactivé)</label><input type="number" id="burnLimit" min="0" step="1">
+    <label>Alerte stock si moins de sacs</label><input type="number" id="stockLimit" min="0" step="1">
+    <label>Intervalle entretien annuel (jours)</label><input type="number" id="annualInterval" min="1" step="1">
+    <label>Intervalle nettoyage filtres (jours)</label><input type="number" id="filterInterval" min="1" step="1">
+    <label>Mode d’affichage</label><select id="themeMode"><option value="auto">Automatique (appareil)</option><option value="light">Clair</option><option value="dark">Sombre</option></select>
+    <button class="sec" onclick="requestNotifications()">🔔 Autoriser les notifications de rappel</button><small class="m">Les rappels web ne sont vérifiés qu’à l’ouverture de l’application; ils ne fonctionnent pas en arrière-plan si la page est fermée.</small>
     <label>Ville pour la météo (si GPS refusé)</label>
     <input type="text" id="city" placeholder="ex : Lyon">
     <small class="m" id="wInfo">Journal météo : chargement…</small>
@@ -206,7 +222,7 @@ small.m{color:var(--mut);font-size:12px;display:block;margin-top:4px}
   <div class="card">
     <h3>Données</h3>
     <button class="sec" onclick="exportFile('json')">Exporter en fichier .json</button>
-    <button class="sec" onclick="exportFile('csv')">Exporter en .csv (tableur)</button>
+    <button class="sec" onclick="exportFile('csv')">Exporter en .csv (tableur)</button><button class="sec" onclick="printAnnualReport()">Bilan annuel imprimable / Enregistrer en PDF</button>
     <button class="sec" onclick="exportData()">Copier la sauvegarde (texte)</button>
     <button class="sec" onclick="importData()">Importer (coller du texte)</button>
     <label>Importer un fichier .json</label>
@@ -224,14 +240,16 @@ small.m{color:var(--mut);font-size:12px;display:block;margin-top:4px}
 </nav>
 <script>
 const $=id=>document.getElementById(id);
-const DEF={pKwh:0.2516,pHc:0,hcA:22,hcB:6,pSac:6.5,pKg:15,pKwhKg:4.8,cop:3.6,seer:3.4,budget:0,city:'',copAuto:1,lat:null,lon:null,cityFor:'',cleanPetit:3,cleanGros:30};
-let data=JSON.parse(localStorage.getItem('conso_data')||'[]');
+const DEF={pKwh:0.2516,pHc:0,hcA:22,hcB:6,pSac:6.5,pKg:15,pKwhKg:4.8,cop:3.6,seer:3.4,budget:0,city:'',copAuto:1,lat:null,lon:null,cityFor:'',cleanPetit:3,cleanGros:30,burnLimit:0,stockLimit:3,annualInterval:365,filterInterval:15};
+let data=JSON.parse(localStorage.getItem('conso_data')||'[]');if(!Array.isArray(data))data=[];
 let set=Object.assign({},DEF,JSON.parse(localStorage.getItem('conso_set')||'{}'));
-let stock=JSON.parse(localStorage.getItem('conso_stock')||'[]');
+let stock=JSON.parse(localStorage.getItem('conso_stock')||'[]');if(!Array.isArray(stock))stock=[];
 let wlog=JSON.parse(localStorage.getItem('conso_wlog')||'{}');
 let prices=JSON.parse(localStorage.getItem('conso_prices')||'{}');
 let cleanings=JSON.parse(localStorage.getItem('conso_clean')||'[]');
+let maintenance=JSON.parse(localStorage.getItem('conso_maint')||'[]');if(!Array.isArray(maintenance))maintenance=[];
 if(!Array.isArray(cleanings))cleanings=[];
+let themeMode=localStorage.getItem('conso_theme')||'auto';
 let editId=null,flt={per:'all',dev:'all'},chartDev='all';
 const NAMES={chaud:'Clim chaud',froid:'Clim froid',poele:'Poêle'};
 const MONTHS=['jan','fév','mar','avr','mai','juin','juil','août','sep','oct','nov','déc'];
@@ -239,8 +257,9 @@ const COP_HEAT=[[-15,2.0],[-7,2.5],[2,3.1],[7,3.62],[12,4.2],[20,4.8]];
 const EER_COOL=[[20,5.2],[27,4.2],[35,3.41],[43,2.7]];
 const POELE_RDT=0.90;
 
-if(localStorage.getItem('conso_theme')==='light')document.body.classList.add('light');
-function toggleTheme(){document.body.classList.toggle('light');localStorage.setItem('conso_theme',document.body.classList.contains('light')?'light':'dark');}
+function applyTheme(){document.documentElement.classList.toggle('theme-light',themeMode==='light');document.documentElement.classList.toggle('theme-dark',themeMode==='dark');document.body.classList.toggle('light',themeMode==='light');}
+function toggleTheme(){themeMode=themeMode==='dark'?'light':'dark';localStorage.setItem('conso_theme',themeMode);applyTheme();if($('themeMode'))$('themeMode').value=themeMode;}
+applyTheme();
 
 data.forEach(e=>{if(e.val!==undefined){if(e.type==='poele')e.kg=e.val;else e.kwh=e.val;delete e.val;}});
 
@@ -250,6 +269,7 @@ function saveW(){localStorage.setItem('conso_wlog',JSON.stringify(wlog));}
 function saveSetLS(){localStorage.setItem('conso_set',JSON.stringify(set));}
 function savePrices(){localStorage.setItem('conso_prices',JSON.stringify(prices));}
 function saveCleanings(){localStorage.setItem('conso_clean',JSON.stringify(cleanings));}
+function saveMaintenance(){localStorage.setItem('conso_maint',JSON.stringify(maintenance));}
 function ymd(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
 function today(){return ymd(new Date());}
 function dateDiff(from,to){return Math.floor((Date.parse(to+'T00:00:00Z')-Date.parse(from+'T00:00:00Z'))/86400000);}
@@ -262,7 +282,7 @@ function addCleaning(){
 }
 function delCleaning(id){
   if(!confirm('Supprimer ce nettoyage ?'))return;
-  cleanings=cleanings.filter(c=>String(c.id)!==String(id));saveCleanings();renderCleanings();
+  cleanings=cleanings.filter(c=>String(c.id)!==String(id));saveCleanings();renderCleanings();renderExtraServices();
 }
 function renderCleanings(){
   const configs=[['petit','Petit nettoyage','cleanPetit'],['gros','Gros nettoyage','cleanGros']];
@@ -275,9 +295,38 @@ function renderCleanings(){
     const due=last?(remaining<=0?'Échéance dépassée de '+Math.abs(remaining)+' j':'Prochaine échéance : '+addDays(last.date,interval)+' (dans '+remaining+' j)'):'Ajoute un premier nettoyage';
     return '<div class="clean-status"><div class="clean-status-head"><b>'+label+'</b><span class="clean-badge '+cls+'">'+state+'</span></div><small class="m">Dernier : '+lastText+' · '+due+'</small></div>';
   }).join('');
-  const list=cleanings.slice().sort((a,b)=>b.date.localeCompare(a.date)||Number(b.id)-Number(a.id));
+  const list=cleanings.filter(c=>c.type==='petit'||c.type==='gros').slice().sort((a,b)=>b.date.localeCompare(a.date)||Number(b.id)-Number(a.id));
   $('cleanHistory').innerHTML='<h3 style="margin:12px 0 4px">Historique</h3>'+(list.length?list.map(c=>'<div class="item"><div><b>'+ (c.type==='gros'?'Gros':'Petit')+' nettoyage</b><small>'+c.date+(c.note?' · '+escapeHtml(c.note):'')+'</small></div><button class="ib d" aria-label="Supprimer ce nettoyage" data-id="'+escapeHtml(c.id)+'" onclick="delCleaning(this.dataset.id)">✕</button></div>').join(''):'<small class="m">Aucun nettoyage enregistré.</small>');
 }
+function renderExtraServices(){
+  const configs=[['filtre','Nettoyage filtres','filterInterval']];
+  $('filterStatus').innerHTML=configs.map(([type,label,key])=>{
+    const list=cleanings.filter(c=>c.type===type).sort((a,b)=>b.date.localeCompare(a.date));const last=list[0]||null;
+    const interval=Math.max(1,parseInt(set[key])||15),elapsed=last?Math.max(0,dateDiff(last.date,today())):null,remaining=last?interval-elapsed:null;
+    const cls=!last||remaining<=0?'clean-red':remaining<=Math.max(1,Math.ceil(interval*.2))?'clean-orange':'clean-green';
+    const state=!last?'À planifier':remaining<=0?'En retard':remaining<=Math.max(1,Math.ceil(interval*.2))?'Bientôt':'À jour';
+    return '<div class="clean-status"><div class="clean-status-head"><b>'+label+'</b><span class="clean-badge '+cls+'">'+state+'</span></div><small class="m">Dernier : '+(last?last.date+' · prochaine échéance '+addDays(last.date,interval):'Aucun enregistré')+'</small></div>';
+  }).join('');
+  const fl=cleanings.filter(c=>c.type==='filtre').sort((a,b)=>b.date.localeCompare(a.date));
+  $('filterHistory').innerHTML='<h3 style="margin:12px 0 4px">Historique</h3>'+(fl.length?fl.map(c=>'<div class="item"><div><b>Filtres clim</b><small>'+c.date+(c.note?' · '+escapeHtml(c.note):'')+'</small></div><button class="ib d" data-id="'+escapeHtml(c.id)+'" onclick="delCleaning(this.dataset.id)">✕</button></div>').join(''):'<small class="m">Aucun passage enregistré.</small>');
+  const interval=Math.max(1,parseInt(set.annualInterval)||365),last=maintenance.slice().sort((a,b)=>b.date.localeCompare(a.date))[0]||null;
+  const elapsed=last?Math.max(0,dateDiff(last.date,today())):null,remaining=last?interval-elapsed:null;
+  const cls=!last||remaining<=0?'clean-red':remaining<=Math.max(30,Math.ceil(interval*.2))?'clean-orange':'clean-green';
+  const state=!last?'À planifier':remaining<=0?'En retard':remaining<=Math.max(30,Math.ceil(interval*.2))?'Bientôt':'À jour';
+  $('annualStatus').innerHTML='<div class="clean-status"><div class="clean-status-head"><b>Ramonage et révision</b><span class="clean-badge '+cls+'">'+state+'</span></div><small class="m">'+(last?'Dernier : '+last.date+' · '+escapeHtml(last.kind||'Entretien')+' · prochaine échéance '+addDays(last.date,interval)+(remaining<0?' (dépassée de '+Math.abs(remaining)+' j)':''):'Aucun passage enregistré')+'</small></div>';
+  const ml=maintenance.slice().sort((a,b)=>b.date.localeCompare(a.date));
+  $('maintHistory').innerHTML='<h3 style="margin:12px 0 4px">Historique</h3>'+(ml.length?ml.map(m=>'<div class="item"><div><b>'+escapeHtml(m.kind||'Entretien')+'</b><small>'+m.date+(m.note?' · '+escapeHtml(m.note):'')+'</small></div><button class="ib d" onclick="delMaintenance('+JSON.stringify(String(m.id))+')">✕</button></div>').join(''):'<small class="m">Aucun passage enregistré.</small>');
+}
+function addFilterCleaning(){const date=$('filterDate').value||today();cleanings.push({id:Date.now(),type:'filtre',date,note:$('filterNote').value.trim()});saveCleanings();$('filterDate').value=today();$('filterNote').value='';renderExtraServices();}
+function addMaintenance(){const date=$('maintDate').value||today();maintenance.push({id:Date.now(),date,kind:$('maintKind').value,note:$('maintNote').value.trim()});saveMaintenance();$('maintDate').value=today();$('maintNote').value='';renderExtraServices();}
+function delMaintenance(id){if(!confirm('Supprimer cet entretien ?'))return;maintenance=maintenance.filter(m=>String(m.id)!==String(id));saveMaintenance();renderExtraServices();}
+function duplicateEntry(yesterday){const type=$('type').value;const list=data.filter(e=>e.type===type).sort((a,b)=>b.date.localeCompare(a.date)||Number(b.id)-Number(a.id));if(!list.length)return alert('Aucun relevé de ce type à dupliquer.');const e=list[0];$('date').value=yesterday?addDays(today(),-1):today();$('jours').value=e.jours||1;$('temp').value=e.temp??'';$('note').value=e.note||'';if(type==='poele')$('kg').value=e.kg;else{$('mode').value='kwh';$('kwh').value=e.kwh;}typeChange();}
+function requestNotifications(){if(!('Notification'in window))return alert('Les notifications ne sont pas prises en charge par ce navigateur.');Notification.requestPermission().then(p=>alert(p==='granted'?'Notifications autorisées. Les rappels seront vérifiés à l’ouverture.':'Permission refusée ou non accordée.'));}
+function notifyOverdues(){if(!('Notification'in window)||Notification.permission!=='granted')return;const due=[];for(const [type,key,label] of [['petit','cleanPetit','petit nettoyage poêle'],['gros','cleanGros','gros nettoyage poêle'],['filtre','filterInterval','filtres de clim']]){const last=cleanings.filter(c=>c.type===type).sort((a,b)=>b.date.localeCompare(a.date))[0];if(last&&dateDiff(last.date,today())>=Math.max(1,parseInt(set[key])||1))due.push(label);}const last=maintenance.slice().sort((a,b)=>b.date.localeCompare(a.date))[0];if(last&&dateDiff(last.date,today())>=Math.max(1,parseInt(set.annualInterval)||365))due.push('entretien annuel du poêle');if(due.length)new Notification('Rappel entretien',{body:'Échéance(s) en retard : '+due.join(', ')});}
+function periodAverage(type,start,end){let sumV=0,days=0;data.filter(e=>e.type===type).forEach(e=>{const f=share(e,start,end);if(f>0){const n=Math.max(1,e.jours||1);sumV+=copFor(e)*f;days+=f;}});return days?sumV/days:null;}
+function driftText(type){const end=today(),start14=addDays(end,-13),prevStart=addDays(end,-27),prevEnd=addDays(end,-14);const curr=periodAverage(type,start14,end),prev=periodAverage(type,prevStart,prevEnd);if(curr===null||prev===null||prev<=0)return '<small class="m">Pas assez de relevés récents pour comparer les deux périodes de 14 jours.</small>';const pct=(prev-curr)/prev*100;return pct>15?'<div class="hint warn">⚠️ '+(type==='froid'?'SEER':'COP')+' moyen en baisse de '+pct.toFixed(0)+' % (14 derniers jours vs 14 précédents) : vérifier/nettoyer les filtres.</div>':'<small class="m">'+(type==='froid'?'SEER':'COP')+' récent '+curr.toFixed(2)+' vs '+prev.toFixed(2)+' sur la période précédente ('+pct.toFixed(1)+' %).</small>';}
+function unitCostSummary(){const hp=Number(set.pKwhKg)||4.8,eff=POELE_RDT,kgPrice=(Number(set.pSac)||0)/(Number(set.pKg)||15),wood=kgPrice/(hp*eff);const electrical=Number(set.pKwh)||0;const cop=copAvg()||Number(set.cop)||3.6;const cool=electrical/cop;$('unitCosts').innerHTML='<div class="item"><div>Chaleur poêle<small>'+fmt(kgPrice)+' / kg ÷ ('+hp.toFixed(1)+' kWh/kg × 90 %)</small></div><b>'+wood.toFixed(3).replace('.',',')+' €/kWh chaleur</b></div><div class="item"><div>Chaleur clim<small>'+fmt(electrical)+' / kWh électrique ÷ COP '+cop.toFixed(2)+' manuel/estimé</small></div><b>'+cool.toFixed(3).replace('.',',')+' €/kWh chaleur</b></div>'+(wood<=cool?'<small class="m">Au tarif actuel, le poêle est moins cher par kWh utile.</small>':'<small class="m">Au tarif actuel, la clim est moins chère par kWh utile.</small>');}
+function runReminders(){notifyOverdues();}
 function escapeHtml(value){return String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function show(t,b){
   document.querySelectorAll('.tab').forEach(e=>e.classList.remove('on'));
@@ -651,7 +700,7 @@ function render(){
     const p=m.c/set.budget*100;
     $('budBar').style.width=Math.min(100,p)+'%';
     $('budBar').style.background=p>=100?'#ef4444':p>=80?'#f59e0b':'#22c55e';
-    $('budTxt').textContent='Budget : '+fmt(m.c)+' / '+fmt(set.budget)+' ('+Math.round(p)+' %)';
+    $('budTxt').textContent='Budget mensuel : '+fmt(m.c)+' / '+fmt(set.budget)+' ('+Math.round(p)+' %)';
      $ ('alertBox').innerHTML=p>=100?'<div class="card warn">⚠️ Budget mensuel dépassé</div>':p>=80?'<div class="card warn">⚠️ Tu approches de ton budget mensuel</div>':'';
   }else{ $ ('budBar').style.width='0'; $ ('budTxt').textContent=''; $ ('alertBox').innerHTML='';}
   const sy=seasonStart(now);
@@ -659,6 +708,8 @@ function render(){
   const y=sum(data.filter(e=>share(e,sA,sB)>0),sA,sB);
   $('yCost').textContent=fmt(y.c);
   $('yDetail').textContent=y.k.toFixed(1)+' kWh clim · '+y.g.toFixed(1)+' kg granulés (saison '+sy+'-'+(sy+1)+')';
+  const seasonElapsed=Math.max(1,dateDiff(sA,today())+1),forecast=y.c/seasonElapsed*365;const prevA=(sy-1)+'-07-01',prevCut=addDays(today(),-365),prevB=prevCut<(sy)+'-06-30'?prevCut:(sy)+'-06-30';const prevCost=prevB>=prevA?sum(data.filter(e=>share(e,prevA,prevB)>0),prevA,prevB).c:0;const currentTo=today()<sB?today():sB;const comparable=sum(data.filter(e=>share(e,sA,currentTo)>0),sA,currentTo).c;const diff=comparable-prevCost,pct=prevCost?diff/prevCost*100:null;$('budgetExtra').innerHTML='<div class="hint">Prévision saison au rythme actuel : <b>'+fmt(forecast)+'</b> (annualisation simple).</div><div class="hint">Même période saison précédente : '+fmt(prevCost)+' · écart '+(diff>=0?'+':'−')+fmt(Math.abs(diff))+(pct===null?' (pas de base comparable)':', '+(pct>=0?'+':'')+pct.toFixed(1)+' %')+'</div>';
+
   const seasonHeat=data.filter(e=>(e.type==='chaud'||e.type==='poele')&&share(e,sA,sB)>0);
   let actualHeatCost=0,heatProduced=0,allClimCost=0,allPoeleCost=0;
   seasonHeat.forEach(e=>{
@@ -681,21 +732,24 @@ function render(){
   const bestName=allClimCost<=allPoeleCost?'Tout à la clim':'Tout au poêle';
   const saving=actualHeatCost-bestCost;
   const savingPct=actualHeatCost>0?saving/actualHeatCost*100:0;
+  const gros=latestCleaning('gros');const since=gros?sum(data.filter(e=>e.type==='poele'&&e.date>gros.date),addDays(gros.date,1),today()).g:0;const lim=Number(set.burnLimit)||0;$('burnSinceClean').innerHTML='<div class="item"><div>Granulés brûlés depuis le dernier gros nettoyage<small>'+(gros?'Depuis le '+gros.date:'Aucun gros nettoyage enregistré')+'</small></div><b class="'+(lim>0&&since>=lim?'warn':'')+'">'+since.toFixed(1)+' kg</b></div>'+(lim>0&&since>=lim?'<div class="hint warn">⚠️ Seuil de '+lim+' kg dépassé depuis le gros nettoyage.</div>':'');
   $('cmp').innerHTML=
     '<div class="item"><div>Ta saison réelle<small>coût réel clim chauffage + poêle</small></div><b>'+fmt(actualHeatCost)+'</b></div>'+
     '<div class="item"><div>Tout à la clim<small>même chaleur ('+heatProduced.toFixed(0)+' kWh), COP estimé par température et tarif électrique de chaque année</small></div><b>'+fmt(allClimCost)+'</b></div>'+
     '<div class="item"><div>Tout au poêle<small>même chaleur · PCI '+set.pKwhKg.toFixed(1)+' kWh/kg · rendement '+Math.round(POELE_RDT*100)+' % · prix des sacs par année</small></div><b>'+fmt(allPoeleCost)+'</b></div>'+
     '<div class="item"><div>Meilleure option : '+bestName+'<small>'+(saving>=0?'Économie possible':'Surcoût estimé')+' par rapport à la saison réelle</small></div><b class="'+(saving>=0?'ok':'warn')+'">'+fmt(Math.abs(saving))+' ('+(savingPct>=0?'+':'')+savingPct.toFixed(1)+' %)</b></div>'+
     '<small class="m">Repères plaques : Toshiba chauffage 5,5 kW pour 1,52 kW (COP 3,62 à 7 °C) ; froid 4,6 kW pour 1,35 kW (EER 3,41 à 35 °C). Poêle Superior Cleo : 6 kW nominal.</small>';
+  unitCostSummary();
   const bought=stock.reduce((s,x)=>s+x.sacs,0)*set.pKg;
   if(bought>0){
     const used=data.filter(e=>e.type==='poele').reduce((s,e)=>s+e.kg,0);
     const left=Math.max(0,bought-used);
     $('stock').textContent=(left/set.pKg).toFixed(1)+' sacs ('+left.toFixed(0)+' kg)';
-    const d30=new Date();d30.setDate(d30.getDate()-30);
-    const r=sum(data.filter(e=>e.type==='poele'),ymd(d30),today()).g/30;
-     $ ('stockTxt').textContent=r>0?'≈ '+Math.round(left/r)+' jours restants (rythme des 30 derniers jours : '+r.toFixed(1)+' kg/j)':'Pas assez de données pour estimer la durée.';
-  }else{ $ ('stock').textContent='—';$('stockTxt').textContent='Ajoute tes achats dans l\'onglet Ajouter.';}
+    const from14=addDays(today(),-13),used14=sum(data.filter(e=>e.type==='poele'),from14,today()).g,rate=used14/14,sacsLeft=left/set.pKg;
+    $('stockTxt').textContent=rate>0?'≈ '+Math.floor(left/rate)+' jours restants · rupture estimée vers le '+addDays(today(),Math.max(0,Math.floor(left/rate)))+' (moyenne 14 j : '+rate.toFixed(2)+' kg/j)':'Pas assez de données récentes pour estimer la rupture.';
+    const threshold=Math.max(0,Number(set.stockLimit)||0);$('stockAlert').innerHTML=threshold>0&&sacsLeft<threshold?'<div class="hint warn">⚠️ Stock bas : '+sacsLeft.toFixed(1)+' sacs, sous le seuil de '+threshold+' sacs.</div>':'';
+  }else{ $('stock').textContent='—';$('stockTxt').textContent='Ajoute tes achats dans l\'onglet Ajouter.';$('stockAlert').innerHTML='';}
+
   const months=[];
   for(let i=11;i>=0;i--){const d=new Date(now.getFullYear(),now.getMonth()-i,1);months.push(d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'));}
   const parts=months.map(k=>{
@@ -710,6 +764,7 @@ function render(){
   }).join('');
 
   const sr=seerAvg(sA,sB);
+  $('seerDrift').innerHTML=driftText('froid')+'<br>'+driftText('chaud');
   $('seerBox').innerHTML=sr?
     '<div class="big">SEER ≈ '+sr.seer.toFixed(2)+'</div>'+
     '<div style="color:var(--mut);font-size:14px;margin-top:4px">'+sr.fr.toFixed(0)+' kWh de froid produits pour '+sr.el.toFixed(0)+' kWh électriques</div>'+
@@ -717,6 +772,7 @@ function render(){
     '<small class="m">Aucun relevé de froid sur cette saison.</small>';
   drawChart();
   renderCleanings();
+  renderExtraServices();
   renderPrices();
   renderHist();
   const set2=(id,v)=>{if($(id)&&document.activeElement!==$(id))$(id).value=v;};
@@ -724,7 +780,7 @@ function render(){
   set2('pSac',set.pSac);set2('pKg',set.pKg);set2('pKwhKg',set.pKwhKg);
   set2('cop',set.cop);set2('seer',set.seer);set2('copAuto',set.copAuto?'1':'0');
   set2('budget',set.budget||'');set2('city',set.city||'');
-  set2('cleanPetit',set.cleanPetit||3);set2('cleanGros',set.cleanGros||30);
+  set2('cleanPetit',set.cleanPetit||3);set2('cleanGros',set.cleanGros||30);set2('burnLimit',set.burnLimit||0);set2('stockLimit',set.stockLimit??3);set2('annualInterval',set.annualInterval||365);set2('filterInterval',set.filterInterval||15);set2('themeMode',themeMode);
   const lb=localStorage.getItem('conso_lastbk');
   $('lastBk').textContent=lb?'Dernière sauvegarde : '+lb:'Aucune sauvegarde faite pour l\'instant.';
 }
@@ -770,6 +826,8 @@ function saveSet(){
   set.budget=n('budget',0);
   set.cleanPetit=Math.max(1,Math.floor(n('cleanPetit',3)));
   set.cleanGros=Math.max(1,Math.floor(n('cleanGros',30)));
+  set.burnLimit=Math.max(0,n('burnLimit',0));set.stockLimit=Math.max(0,n('stockLimit',3));set.annualInterval=Math.max(1,Math.floor(n('annualInterval',365)));set.filterInterval=Math.max(1,Math.floor(n('filterInterval',15)));
+  themeMode=$('themeMode').value||'auto';localStorage.setItem('conso_theme',themeMode);applyTheme();
   set.city=$('city').value.trim();
   saveSetLS();
   alert('Réglages enregistrés ✓');
@@ -777,8 +835,9 @@ function saveSet(){
   syncWeather();
 }
 
+function printAnnualReport(){const year=new Date().getFullYear(),a=year+'-01-01',b=year+'-12-31',entries=data.filter(e=>share(e,a,b)>0),total=sum(entries,a,b);const w=window.open('','_blank');if(!w)return alert('Autorise les fenêtres surgissantes pour imprimer le bilan.');const rows=entries.slice().sort((x,y)=>x.date.localeCompare(y.date)).map(e=>'<tr><td>'+escapeHtml(e.date)+'</td><td>'+escapeHtml(NAMES[e.type])+'</td><td>'+(e.kwh||'')+'</td><td>'+(e.kg||'')+'</td><td>'+fmt(cost(e))+'</td></tr>').join('');w.document.write('<!doctype html><html lang="fr"><meta charset="utf-8"><title>Bilan chauffage '+year+'</title><style>body{font:14px system-ui;margin:28px;color:#111}h1{color:#17465e}table{border-collapse:collapse;width:100%;margin-top:20px}td,th{border-bottom:1px solid #bbb;padding:7px;text-align:left}th{background:#e8f0f3}@media print{button{display:none}}</style><h1>Bilan chauffage / climatisation — '+year+'</h1><p>Total : <b>'+fmt(total.c)+'</b> · Clim : '+total.k.toFixed(1)+' kWh · Granulés : '+total.g.toFixed(1)+' kg · '+entries.length+' relevés</p><button onclick="print()">Imprimer / Enregistrer en PDF</button><table><thead><tr><th>Date</th><th>Appareil</th><th>kWh</th><th>kg</th><th>Coût</th></tr></thead><tbody>'+rows+'</tbody></table></html>');w.document.close();setTimeout(()=>w.print(),250);}
 /* ---------- Sauvegardes ---------- */
-function bundle(){return{v:4,data:data,set:set,stock:stock,wlog:wlog,prices:prices,clean:cleanings};}
+function bundle(){return{v:5,data:data,set:set,stock:stock,wlog:wlog,prices:prices,clean:cleanings,maintenance:maintenance,theme:themeMode};}
 function stamp(){
   const d=new Date();
   localStorage.setItem('conso_lastbk',d.toLocaleDateString('fr-FR')+' '+d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}));
@@ -810,8 +869,8 @@ function applyImport(o){
   data=o.data;
   set=Object.assign({},DEF,o.set||{});
   stock=o.stock||[];wlog=o.wlog||{};prices=o.prices||{};
-  cleanings=Array.isArray(o.clean)?o.clean:[];
-  save();saveSetLS();saveStock();saveW();savePrices();saveCleanings();
+  cleanings=Array.isArray(o.clean)?o.clean:[];maintenance=Array.isArray(o.maintenance)?o.maintenance:[];themeMode=o.theme||'auto';localStorage.setItem('conso_theme',themeMode);
+  save();saveSetLS();saveStock();saveW();savePrices();saveCleanings();saveMaintenance();
   alert('Import réussi ✓');location.reload();
 }
 function importData(){
@@ -827,16 +886,16 @@ function importFile(inp){
 function resetAll(){
   if(!confirm('Tout effacer définitivement ?'))return;
   if(!confirm('Vraiment sûr ? Pense à exporter avant.'))return;
-  ['conso_data','conso_set','conso_stock','conso_wlog','conso_prices','conso_clean','conso_lastbk'].forEach(k=>localStorage.removeItem(k));
+  ['conso_data','conso_set','conso_stock','conso_wlog','conso_prices','conso_clean','conso_maint','conso_lastbk'].forEach(k=>localStorage.removeItem(k));
   location.reload();
 }
 
 /* ---------- Démarrage ---------- */
 $('date').value=today();
-$('cleanDate').value=today();
+$('cleanDate').value=today();$('filterDate').value=today();$('maintDate').value=today();
 typeChange();
 render();
-setTimeout(()=>syncWeather(),0);
+setTimeout(()=>{syncWeather();runReminders();},0);
 </script>
 <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"8607d2a720d14b038279025b2b5a82e5","spa":2}' crossorigin="anonymous"></script>
 </body>
