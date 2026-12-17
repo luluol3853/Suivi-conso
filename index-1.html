@@ -1,0 +1,1157 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#1e293b">
+<title>Suivi Conso</title>
+<style>
+:root{color-scheme:dark;--bg:#0f172a;--card:#1e293b;--tx:#e2e8f0;--mut:#94a3b8;--bd:#334155;--ac:#0ea5e9}
+@media(prefers-color-scheme:light){:root:not(.theme-dark){color-scheme:light;--bg:#f1f5f9;--card:#fff;--tx:#0f172a;--mut:#64748b;--bd:#cbd5e1}}
+:root.theme-light{color-scheme:light;--bg:#f1f5f9;--card:#fff;--tx:#0f172a;--mut:#64748b;--bd:#cbd5e1}
+body.light{--bg:#f1f5f9;--card:#fff;--tx:#0f172a;--mut:#64748b;--bd:#cbd5e1}
+@media print{nav,header,button,input,select,.no-print{display:none!important}body{background:#fff;color:#111;padding:0}.card{break-inside:avoid;border:1px solid #ccc;background:#fff;color:#111}.tab{display:block!important}}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,sans-serif;background:var(--bg);color:var(--tx);padding-bottom:70px}
+header{background:var(--card);padding:14px 16px;font-size:20px;font-weight:700;position:sticky;top:0;z-index:5;display:flex;justify-content:space-between}
+header span{cursor:pointer}
+.tab{display:none;padding:14px}
+.tab.on{display:block}
+.undo-dock{position:fixed;bottom:64px;right:12px;z-index:8}.undo-dock button{background:var(--card);padding:8px 14px;border-radius:20px;box-shadow:0 4px 16px #0005}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);border-top:1px solid var(--bd)}
+nav button{flex:1;padding:14px 2px;background:none;border:0;color:var(--mut);font-size:13px}
+nav button.on{color:var(--ac);font-weight:700}
+.card{background:var(--card);border-radius:12px;padding:14px;margin-bottom:12px}
+.card h3{margin:0 0 8px;font-size:15px;color:var(--mut);font-weight:600}
+.big{font-size:26px;font-weight:700}
+.row{display:flex;gap:10px}
+.row>*{flex:1}
+label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
+input,select{width:100%;padding:12px;border-radius:8px;border:1px solid var(--bd);background:var(--bg);color:var(--tx);font-size:16px}
+button.main{width:100%;padding:14px;margin-top:14px;border:0;border-radius:10px;background:var(--ac);color:#fff;font-size:16px;font-weight:700}
+button.sec{width:100%;padding:12px;margin-top:8px;border:1px solid var(--bd);border-radius:10px;background:none;color:var(--tx);font-size:15px}
+button.sec.on{background:var(--ac);border-color:var(--ac);color:#fff}
+button.danger{border-color:#7f1d1d;color:#f87171}
+.item{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--bd);font-size:14px;gap:8px}
+.item:last-child{border:0}
+.item small{color:var(--mut);display:block}
+.ib{background:none;border:0;font-size:19px;padding:4px 8px;color:var(--ac)}
+.ib.d{color:#f87171}
+.bars{display:flex;align-items:flex-end;gap:5px;height:140px;margin-top:10px}
+.bar{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;font-size:10px;color:var(--mut)}
+.bar .st{width:100%;display:flex;flex-direction:column-reverse;min-height:2px}
+.bar .st i{display:block;width:100%}
+.c-chaud{background:#f97316}.c-froid{background:#38bdf8}.c-poele{background:#a16207}
+.tag{display:inline-block;padding:2px 8px;border-radius:10px;font-size:11px;margin-right:6px;color:#fff}
+.t-chaud{background:#c2410c}.t-froid{background:#0369a1}.t-poele{background:#854d0e}
+.leg{display:flex;gap:12px;font-size:12px;color:var(--mut);margin-top:8px;flex-wrap:wrap}
+.leg b{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px}
+.pbar{height:10px;background:var(--bd);border-radius:6px;overflow:hidden;margin-top:8px}
+.pbar div{height:100%;background:var(--ac)}
+.warn{color:#f87171;font-weight:600}
+.ok{color:#4ade80;font-weight:600}
+small.m{color:var(--mut);font-size:12px;display:block;margin-top:4px}
+.seg{display:flex;gap:6px;margin-bottom:10px}
+.seg button{flex:1;padding:8px 2px;border:1px solid var(--bd);border-radius:8px;background:none;color:var(--mut);font-size:12px}
+.seg button.on{background:var(--ac);color:#fff;border-color:var(--ac)}
+.clean-badge{display:inline-block;border-radius:999px;padding:4px 9px;font-size:12px;font-weight:700}
+.clean-green{background:#14532d;color:#bbf7d0}.clean-orange{background:#78350f;color:#fde68a}.clean-red{background:#7f1d1d;color:#fecaca}
+.clean-status{padding:10px 0;border-bottom:1px solid var(--bd)}.clean-status:last-child{border:0}
+.clean-status-head{display:flex;justify-content:space-between;align-items:center;gap:8px}.clean-history{margin-top:10px}
+</style>
+</head>
+<body>
+<header>🔥❄️ Suivi Conso <span onclick="toggleTheme()">🌓</span></header>
+
+<div id="tab-home" class="tab on">
+  <div id="alertBox"></div><div id="backupBanner"></div>
+  <div class="card" id="homeSummary"><h3>À la maison · maintenant</h3><div id="summaryWidget"></div></div>
+  <div class="card"><h3>Ce mois-ci</h3><div class="big" id="mCost">0 €</div>
+    <div id="mDetail" style="color:var(--mut);font-size:14px;margin-top:4px"></div>
+    <div class="pbar"><div id="budBar" style="width:0"></div></div>
+    <small class="m" id="budTxt"></small><div id="budgetExtra"></div>
+  </div>
+  <div class="card"><h3>Saison (1er juillet → 30 juin)</h3><div class="big" id="yCost">0 €</div>
+    <div id="yDetail" style="color:var(--mut);font-size:14px;margin-top:4px"></div></div>
+  <div class="card" id="goalCard"><h3>🎯 Objectifs & badges</h3><div id="goalsBox"></div></div>
+  <div class="card" id="adviceCard"><h3>🌡️ Choix chauffage aujourd’hui</h3><div id="adviceBox">Calcul météo en cours…</div></div>
+  <div class="card"><h3>Stock de granulés</h3><div class="big" id="stock">—</div>
+    <small class="m" id="stockTxt"></small><div id="stockAlert"></div></div>
+  <div class="card" id="cleanCard">
+    <h3>🧹 Nettoyage poêle</h3>
+    <div id="cleanStatus"></div><div id="burnSinceClean"></div><div class="clean-history" id="cleanHistory"></div>
+  </div>
+  <div class="card" id="filterCard"><h3>🧊 Filtres de clim</h3><div id="filterStatus"></div><div id="filterHistory" class="clean-history"></div></div>
+  <div class="card" id="annualCard"><h3>🛠 Entretien annuel du poêle</h3><div id="annualStatus"></div><div id="maintHistory" class="clean-history"></div></div>
+  <div class="card"><h3>Coût par mois (12 derniers)</h3><div class="bars" id="bars"></div>
+    <div class="leg"><span><b class="c-chaud"></b>Clim chaud</span><span><b class="c-froid"></b>Clim froid</span><span><b class="c-poele"></b>Poêle</span></div></div>
+  <div class="card"><h3>Comparatif du chauffage (saison)</h3><div id="cmp"></div><div id="unitCosts"></div></div>
+  <div class="card"><h3>Clim en mode froid (saison)</h3><div id="seerBox"></div><div id="seerDrift"></div></div>
+  <div class="card"><h3>Analyse énergétique & météo</h3><div id="sourceCostChart"></div><h3 style="margin-top:14px">Signature énergétique · granulés / degrés-jours</h3><div id="energySignature"></div><h3 style="margin-top:14px">Comparaison annuelle corrigée météo</h3><div id="weatherCompare"></div></div>
+  <div class="card">
+    <h3>Dépenses par période</h3><div id="periodChart"></div><small class="m">Montants quotidiens regroupés par semaine ou par mois.</small><h3 style="margin-top:16px">Conso moyenne par température</h3>
+    <div class="row"><div><label>Du</label><input type="date" id="chartFrom" onchange="drawChart();drawPeriodChart()"></div><div><label>Au</label><input type="date" id="chartTo" onchange="drawChart();drawPeriodChart()"></div></div>
+    <div class="seg" id="chartBucket"><button class="on" onclick="setBucket('month',this)">Mois</button><button onclick="setBucket('week',this)">Semaine</button></div>
+    <div class="seg" id="fChart">
+      <button class="on" onclick="setChart('all',this)">Tous</button>
+      <button onclick="setChart('clim',this)">Clim</button>
+      <button onclick="setChart('poele',this)">Poêle</button>
+    </div>
+    <div id="chart"></div>
+    <small class="m" id="chartInfo"></small>
+  </div>
+</div>
+
+<div id="tab-add" class="tab">
+  <div class="card" id="bagCard">
+    <h3>🪵 Suivi des sacs de granulés</h3>
+    <small class="m">Enregistrer l’ouverture d’un sac. Le stock est débité du sac entier dès son ouverture (pas de double débit à la clôture). À l’ouverture suivante, la consommation du sac précédent est enregistrée au prorata des heures actives.</small>
+    <label>Date et heure d’ouverture</label><input type="datetime-local" id="bagOpenedAt" onchange="previewBagPeriod()">
+    <label>Poids du sac (kg)</label><input type="number" id="bagKg" inputmode="decimal" min="0.1" step="0.1" onchange="previewBagPeriod()">
+    <label>Prix réellement payé pour ce sac (€ · facultatif)</label><input type="number" id="bagPrice" inputmode="decimal" min="0" step="0.01" placeholder="Tarif annuel si vide">
+    <small class="m" id="bagPreview"></small>
+    <button class="main" onclick="addBag()">Rajouter un sac</button>
+    <div id="bagControls"></div>
+    <div id="bagHistory" class="clean-history"></div>
+  </div>
+  <div class="card">
+    <h3 id="addTitle">Nouvelle entrée</h3>
+    <label>Appareil</label>
+    <select id="type" onchange="typeChange()">
+      <option value="chaud">Clim Toshiba – chauffage</option>
+      <option value="froid">Clim Toshiba – froid</option>
+      <option value="poele">Poêle à granulés</option>
+    </select>
+    <label>Date (jour de fin du relevé)</label>
+    <input type="date" id="date">
+    <div id="fKwh">
+      <label>Mode de saisie clim</label>
+      <select id="mode" onchange="typeChange()">
+        <option value="kwh">Direct en kWh</option>
+        <option value="index">Index du compteur</option>
+        <option value="heures">Puissance × heures</option>
+      </select>
+      <div id="mKwh"><label>Énergie (kWh)</label><input type="number" id="kwh" inputmode="decimal" step="0.01"></div>
+      <div id="mIndex" style="display:none">
+        <label>Nouvel index (kWh)</label><input type="number" id="idxNew" inputmode="decimal" step="0.01">
+        <small class="m" id="idxInfo"></small>
+      </div>
+      <div id="mHeures" style="display:none" class="row">
+        <div><label>Puissance (W)</label><input type="number" id="hW" inputmode="decimal" placeholder="600"></div>
+        <div><label>Heures</label><input type="number" id="hH" inputmode="decimal" step="0.1" placeholder="5"></div>
+      </div>
+    </div>
+    <div id="fPoele" style="display:none">
+      <label>Granulés consommés (kg)</label>
+      <input type="number" id="kg" inputmode="decimal" step="0.1" placeholder="ex : 15 (1 sac)">
+    </div>
+    <label>Nombre de jours couverts par ce relevé</label>
+    <input type="number" id="jours" inputmode="numeric" step="1" placeholder="1">
+    <small class="m">Ex : un sac de 15 kg fini en 4 jours → 4. La date ci-dessus est le dernier jour.</small>
+    <label>Température extérieure moyenne (°C)</label>
+    <div class="row">
+      <input type="number" id="temp" inputmode="decimal" step="0.5" style="flex:2">
+      <button class="sec" style="margin:0;flex:1" onclick="fetchTemp()">📍 Auto</button>
+    </div>
+    <small class="m" id="tempInfo">Vide = moyenne prise dans le journal météo.</small>
+    <label>Note (facultatif)</label>
+    <input type="text" id="note">
+    <div class="row"><button class="sec" onclick="duplicateEntry(true)">Même chose qu’hier</button><button class="sec" onclick="duplicateEntry(false)">Dupliquer le dernier relevé</button></div><button class="main" id="addBtn" onclick="addEntry()">Ajouter</button>
+    <button class="sec" id="cancelBtn" style="display:none" onclick="cancelEdit()">Annuler la modification</button>
+  </div>
+  <div class="card">
+    <h3>Acheter des granulés</h3>
+    <label>Nombre de sacs achetés</label>
+    <input type="number" id="sacs" inputmode="numeric" step="1" placeholder="ex : 65 (1 palette)">
+    <label>Prix payé (€, facultatif)</label><input type="number" id="buyPrice" step="0.01" inputmode="decimal">
+    <label>Fournisseur (facultatif)</label><input type="text" id="buySupplier" maxlength="100">
+    <button class="sec" onclick="addStock()">Ajouter au stock</button><div id="purchaseHistory"></div>
+  </div>
+  <div class="card" id="cleanEntryCard">
+    <h3>🧹 Nettoyage poêle</h3>
+    <label>Date du nettoyage</label><input type="date" id="cleanDate">
+    <label>Type</label><select id="cleanType"><option value="petit">Petit nettoyage</option><option value="gros">Gros nettoyage</option></select>
+    <label>Note (facultatif)</label><input type="text" id="cleanNote" maxlength="240" placeholder="Ex. vitre, creuset…">
+    <button class="main" onclick="addCleaning()">Enregistrer le nettoyage</button>
+  </div>
+  <div class="card" id="filterEntryCard"><h3>🧊 Filtres de clim</h3>
+    <label>Date du dernier nettoyage des filtres</label><input type="date" id="filterDate"><label>Note (facultatif)</label><input type="text" id="filterNote" maxlength="240" placeholder="Ex. unité intérieure salon">
+    <button class="main" onclick="addFilterCleaning()">Enregistrer le nettoyage des filtres</button></div>
+  <div class="card" id="annualEntryCard"><h3>🛠 Entretien annuel du poêle</h3>
+    <label>Date du passage</label><input type="date" id="maintDate"><label>Intervention</label><select id="maintKind"><option>Ramonage</option><option>Révision poêle</option><option>Ramonage + révision</option></select>
+    <label>Note (facultatif)</label><input type="text" id="maintNote" maxlength="240"><button class="main" onclick="addMaintenance()">Enregistrer le passage</button></div>
+  <div class="card" id="incidentEntryCard"><h3>🔥 Incidents & réglages du poêle</h3>
+    <label>Date</label><input type="date" id="incidentDate"><label>Type</label><select id="incidentType"><option value="combustion">Mauvaise combustion</option><option value="tirage">Réglage tirage</option><option value="lot">Lot de granulés</option><option value="autre">Autre</option></select>
+    <label>Note</label><input type="text" id="incidentNote" maxlength="300"><button class="main" onclick="addIncident()">Ajouter au journal</button><div id="incidentHistory" class="clean-history"></div></div>
+</div>
+
+<div id="tab-hist" class="tab">
+  <div class="seg" id="fPer">
+    <button class="on" onclick="setF('per','all',this)">Tout</button>
+    <button onclick="setF('per','month',this)">Mois</button>
+    <button onclick="setF('per','season',this)">Saison</button>
+    <button onclick="setF('per','year',this)">Année</button>
+  </div>
+  <div class="seg" id="fDev">
+    <button class="on" onclick="setF('dev','all',this)">Tous</button>
+    <button onclick="setF('dev','chaud',this)">Chaud</button>
+    <button onclick="setF('dev','froid',this)">Froid</button>
+    <button onclick="setF('dev','poele',this)">Poêle</button>
+  </div>
+  <div class="card"><div id="histTot" style="font-weight:700;margin-bottom:6px"></div><div id="histList"></div></div>
+</div>
+<div id="tab-set" class="tab">
+  <div class="card">
+    <h3>Tarifs actuels (par défaut)</h3>
+    <small class="m">Utilisés pour toute année sans tarif propre (carte suivante).</small>
+    <label>Électricité (€/kWh)</label><input type="number" id="pKwh" inputmode="decimal" step="0.0001">
+    <label>Heures creuses (€/kWh, facultatif)</label><input type="number" id="pHc" inputmode="decimal" step="0.0001">
+    <label>Plage heures creuses (début → fin, h)</label>
+    <div class="row"><input type="number" id="hcA" inputmode="numeric" placeholder="22"><input type="number" id="hcB" inputmode="numeric" placeholder="6"></div>
+    <small class="m">Si renseigné, un % d'heures creuses est demandé à la saisie.</small>
+    <label>Prix du sac de granulés (€)</label><input type="number" id="pSac" inputmode="decimal" step="0.01">
+    <label>Poids d'un sac (kg)</label><input type="number" id="pKg" inputmode="decimal" step="0.1">
+    <label>Capacité du réservoir poêle (kg, défaut 15)</label><input type="number" id="hopperKg" min="1" step="0.5">
+    <label>Puissance nominale poêle (kW, défaut 6)</label><input type="number" id="stoveKw" min="0.5" step="0.1">
+    <label>Rendement poêle (%)</label><input type="number" id="stoveEff" min="1" max="100" step="1">
+    <label>Énergie des granulés (kWh/kg)</label><input type="number" id="pKwhKg" inputmode="decimal" step="0.1">
+    <label>COP moyen de la clim (valeur manuelle)</label><input type="number" id="cop" inputmode="decimal" step="0.1">
+    <label>SEER manuel de la clim (valeur de repli)</label><input type="number" id="seer" inputmode="decimal" step="0.1">
+    <label>Calcul du COP / SEER</label>
+    <select id="copAuto">
+      <option value="1">Automatique selon la température</option>
+      <option value="0">Manuel (valeurs ci-dessus)</option>
+    </select>
+    <h3 style="margin-top:18px">Analyse & empreinte</h3>
+    <label>Facteur CO₂ électricité (kg/kWh)</label><input type="number" id="co2Elec" step="0.001">
+    <label>Facteur CO₂ granulés (kg/kWh PCI)</label><input type="number" id="co2Pellet" step="0.001">
+    <label>Économie estimée par -1 °C (%)</label><input type="number" id="savingDegree" step="0.5">
+    <label>Objectif annuel de réduction (%)</label><input type="number" id="goalPct" step="1">
+    <h3 style="margin-top:18px">Rappel de sauvegarde</h3>
+    <label>Intervalle du rappel (jours · rappel hebdomadaire minimum)</label><input type="number" id="backupInterval" min="1" step="1">
+    <label><input type="checkbox" id="backupCopy" style="width:auto"> Télécharger une copie JSON au rappel</label>
+    <label>Budget mensuel (€, 0 = aucun)</label><input type="number" id="budget" inputmode="decimal" step="1">
+    <h3 style="margin-top:18px">Entretien du poêle</h3>
+    <label>Intervalle petit nettoyage (jours)</label><input type="number" id="cleanPetit" inputmode="numeric" min="1" step="1">
+    <label>Intervalle gros nettoyage (jours)</label><input type="number" id="cleanGros" inputmode="numeric" min="1" step="1">
+    <h3 style="margin-top:18px">Alertes et apparence</h3>
+    <label>Seuil granulés depuis gros nettoyage (kg, 0 = désactivé)</label><input type="number" id="burnLimit" min="0" step="1">
+    <label>Alerte stock si moins de jours d’autonomie (0 = désactivée)</label><input type="number" id="stockDays" min="0" step="1">
+    <label>Intervalle entretien annuel (jours)</label><input type="number" id="annualInterval" min="1" step="1">
+    <label>Intervalle nettoyage filtres (jours)</label><input type="number" id="filterInterval" min="1" step="1">
+    <label>Mode d’affichage</label><select id="themeMode"><option value="auto">Automatique (appareil)</option><option value="light">Clair</option><option value="dark">Sombre</option></select>
+    <button class="sec" onclick="requestNotifications()">🔔 Autoriser les notifications de rappel</button><small class="m">Les rappels web ne sont vérifiés qu’à l’ouverture de l’application; ils ne fonctionnent pas en arrière-plan si la page est fermée.</small>
+    <label>Ville pour la météo (si GPS refusé)</label>
+    <input type="text" id="city" placeholder="ex : Lyon">
+    <small class="m" id="wInfo">Journal météo : chargement…</small>
+    <button class="sec" onclick="rebuildW()">🔄 Reconstruire le journal météo</button>
+    <button class="main" onclick="saveSet()">Enregistrer</button>
+  </div>
+  <div class="card">
+    <h3>Tarifs par année</h3>
+    <small class="m">Chaque relevé est chiffré avec le tarif de son année. Une année sans tarif utilise les tarifs actuels. Modifier une année ne change pas les autres.</small>
+    <div id="priceList"></div>
+    <label>Année</label><input type="number" id="yrY" inputmode="numeric" placeholder="2024">
+    <label>Électricité (€/kWh)</label><input type="number" id="yrK" inputmode="decimal" step="0.0001">
+    <label>Heures creuses (€/kWh, 0 = aucun)</label><input type="number" id="yrH" inputmode="decimal" step="0.0001">
+    <label>Prix du sac de granulés (€)</label><input type="number" id="yrS" inputmode="decimal" step="0.01">
+    <button class="main" onclick="saveYear()">Enregistrer cette année</button>
+  </div>
+  <div class="card">
+    <h3>Données</h3>
+    <button class="sec" onclick="exportFile('json')">Exporter en fichier .json</button>
+    <button class="sec" onclick="exportFile('csv')">Exporter en .csv (tableur)</button><button class="sec" onclick="printAnnualReport()">Bilan annuel imprimable / Enregistrer en PDF</button>
+    <button class="sec" onclick="exportData()">Copier la sauvegarde (texte)</button>
+    <button class="sec" onclick="importData()">Importer (coller du texte)</button>
+    <label>Importer un fichier .json</label>
+    <input type="file" id="fileIn" accept=".json,application/json" onchange="importFile(this)">
+    <small class="m" id="lastBk"></small>
+    <button class="sec danger" onclick="resetAll()">Tout effacer</button>
+  </div>
+</div>
+
+<div id="undoDock" class="undo-dock" style="display:none"><button class="sec" onclick="undoLast()">↶ Annuler</button></div>
+<nav>
+  <button class="on" onclick="show('home',this)">Accueil</button>
+  <button onclick="show('add',this)">Saisie</button>
+  <button onclick="show('hist',this)">Historique</button>
+  <button onclick="show('set',this)">Réglages</button>
+</nav>
+<script>
+const $=id=>document.getElementById(id);
+const DEF={pKwh:0.2516,pHc:0,hcA:22,hcB:6,pSac:6.5,pKg:15,pKwhKg:4.8,cop:3.6,seer:3.4,budget:0,city:'',copAuto:1,lat:null,lon:null,cityFor:'',cleanPetit:3,cleanGros:30,burnLimit:0,stockLimit:3,stockDays:7,annualInterval:365,filterInterval:15,hopperKg:15,stoveKw:6,stoveEff:90,co2Elec:.06,co2Pellet:.03,savingDegree:7,goalPct:10,backupInterval:7,backupCopy:0};
+let data=JSON.parse(localStorage.getItem('conso_data')||'[]');if(!Array.isArray(data))data=[];
+let set=Object.assign({},DEF,JSON.parse(localStorage.getItem('conso_set')||'{}'));
+let stock=JSON.parse(localStorage.getItem('conso_stock')||'[]');if(!Array.isArray(stock))stock=[];
+let wlog=JSON.parse(localStorage.getItem('conso_wlog')||'{}');
+let prices=JSON.parse(localStorage.getItem('conso_prices')||'{}');
+let cleanings=JSON.parse(localStorage.getItem('conso_clean')||'[]');
+let maintenance=JSON.parse(localStorage.getItem('conso_maint')||'[]');
+let incidents=JSON.parse(localStorage.getItem('conso_incidents')||'[]');if(!Array.isArray(incidents))incidents=[];
+let bagLog=JSON.parse(localStorage.getItem('conso_bags')||'[]');if(!Array.isArray(bagLog))bagLog=[];
+let bagsMigrated=false;bagLog.forEach(b=>{if(!Array.isArray(b.pauses)){b.pauses=[];bagsMigrated=true;}});if(bagLog.length&&!bagLog.some(b=>b.isOpen!==undefined)){const newest=bagLog.reduce((a,b)=>new Date(a.openedAt)>new Date(b.openedAt)?a:b);bagLog.forEach(b=>b.isOpen=b===newest);bagsMigrated=true;}if(bagsMigrated)localStorage.setItem('conso_bags',JSON.stringify(bagLog));
+let undoState=null,chartBucket='month';if(!Array.isArray(maintenance))maintenance=[];
+if(!Array.isArray(cleanings))cleanings=[];
+let themeMode=localStorage.getItem('conso_theme')||'auto';
+let editId=null,flt={per:'all',dev:'all'},chartDev='all';
+const NAMES={chaud:'Clim chaud',froid:'Clim froid',poele:'Poêle'};
+const MONTHS=['jan','fév','mar','avr','mai','juin','juil','août','sep','oct','nov','déc'];
+const COP_HEAT=[[-15,2.0],[-7,2.5],[2,3.1],[7,3.62],[12,4.2],[20,4.8]];
+const EER_COOL=[[20,5.2],[27,4.2],[35,3.41],[43,2.7]];
+let POELE_RDT=(Number(set.stoveEff)||90)/100;
+
+function applyTheme(){document.documentElement.classList.toggle('theme-light',themeMode==='light');document.documentElement.classList.toggle('theme-dark',themeMode==='dark');document.body.classList.toggle('light',themeMode==='light');}
+function toggleTheme(){themeMode=themeMode==='dark'?'light':'dark';localStorage.setItem('conso_theme',themeMode);applyTheme();if($('themeMode'))$('themeMode').value=themeMode;}
+applyTheme();
+
+data.forEach(e=>{if(e.val!==undefined){if(e.type==='poele')e.kg=e.val;else e.kwh=e.val;delete e.val;}});
+
+function save(){localStorage.setItem('conso_data',JSON.stringify(data));}
+function saveStock(){localStorage.setItem('conso_stock',JSON.stringify(stock));}
+function saveW(){localStorage.setItem('conso_wlog',JSON.stringify(wlog));}
+function saveSetLS(){localStorage.setItem('conso_set',JSON.stringify(set));}
+function savePrices(){localStorage.setItem('conso_prices',JSON.stringify(prices));}
+function saveCleanings(){localStorage.setItem('conso_clean',JSON.stringify(cleanings));}
+function saveMaintenance(){localStorage.setItem('conso_maint',JSON.stringify(maintenance));}
+function saveIncidents(){localStorage.setItem('conso_incidents',JSON.stringify(incidents));}
+function saveBags(){localStorage.setItem('conso_bags',JSON.stringify(bagLog));}
+// Import ponctuel du relevé Poêle du 02/12, puis correction de l'ancien import à trois sacs.
+const BAG_IMPORT_FLAG='conso_bags_releves_import_20261204_v1';
+function migrateBagsFromStoveReadings(){
+  const matchingReading=day=>data.find(e=>e.type==='poele'&&e.date===day&&Math.abs(Number(e.kg)-15)<0.0001&&Number(e.jours)===2);
+  const readingDec2=matchingReading('2026-12-02');
+  const localDay=value=>{const d=new Date(value);return Number.isNaN(d.getTime())?'':ymd(d);};
+  // L'ancienne version avait importé Nov30, Dec2 et Dec4. Retirer seulement le faux sac fini du 04/12;
+  // le relevé d'origine n'est volontairement ni supprimé ni modifié.
+  if(bagLog.length===3&&readingDec2){
+    const readings=bagLog.slice().sort((a,b)=>new Date(a.openedAt)-new Date(b.openedAt));
+    const readingDec4=matchingReading('2026-12-04');
+    const legacyShape=readings.every(b=>Number(b.kg)===15)&&
+      localDay(readings[0].openedAt)==='2026-11-30'&&
+      localDay(readings[1].openedAt)==='2026-12-02'&&
+      localDay(readings[2].openedAt)==='2026-12-04'&&
+      String(readings[1].previousEntryId)===String(readingDec2.id)&&
+      !!readingDec4&&String(readings[2].previousEntryId)===String(readingDec4.id);
+    if(legacyShape){bagLog=readings.slice(0,2);saveBags();localStorage.setItem(BAG_IMPORT_FLAG,'1');return;}
+  }
+  if(localStorage.getItem(BAG_IMPORT_FLAG)==='1')return;
+  if(bagLog.length){localStorage.setItem(BAG_IMPORT_FLAG,'1');return;}
+  if(!readingDec2)return;
+  const openedAt=day=>new Date(day+'T09:00:00').toISOString();
+  const openedNov30=openedAt('2026-11-30'),openedDec2=openedAt('2026-12-02');
+  const usedIds=new Set(data.map(e=>String(e.id)));
+  let nextId=Date.now();
+  const newBagId=()=>{while(usedIds.has(String(nextId)))nextId++;const id=nextId++;usedIds.add(String(id));return id;};
+  bagLog=[
+    {id:newBagId(),openedAt:openedNov30,kg:15,previousEntryId:null,previousOpenedAt:null,previousKg:null,durationHours:null,periodDays:null,kgPerDay:null,cost:null,pauses:[],isOpen:false},
+    {id:newBagId(),openedAt:openedDec2,kg:15,previousEntryId:readingDec2.id,previousOpenedAt:openedNov30,previousKg:15,durationHours:48,periodDays:2,kgPerDay:7.5,cost:6.5,pauses:[],isOpen:true}
+  ];
+  saveBags();localStorage.setItem(BAG_IMPORT_FLAG,'1');
+}
+migrateBagsFromStoveReadings();
+// Normalise l'ancien format où les statistiques de clôture étaient conservées sur le sac suivant.
+(function migrateBagShape(){
+  const sorted=bagLog.slice().sort((a,b)=>new Date(a.openedAt)-new Date(b.openedAt));
+  for(let i=1;i<sorted.length;i++){const current=sorted[i],previous=sorted[i-1];
+    if(current.previousOpenedAt&&String(current.previousOpenedAt)===String(previous.openedAt)&&current.durationHours!==null&&current.durationHours!==undefined&&previous.closedAt==null){
+      previous.durationHours=Number(current.durationHours);previous.periodDays=current.periodDays;previous.kgPerDay=current.kgPerDay;previous.cost=current.cost;previous.closedAt=current.openedAt;previous.previousEntryId=current.previousEntryId;previous.previousKg=Number(previous.kg);previous.readingCreatedByBag=!!(data.find(e=>String(e.id)===String(current.previousEntryId))||{}).createdByBag;previous.previousReadingOriginal=previous.readingCreatedByBag?null:{...(data.find(e=>String(e.id)===String(current.previousEntryId))||{})};previous.isOpen=false;
+      const linked=data.find(e=>String(e.id)===String(current.previousEntryId));if(linked){linked.createdByBag=!!linked.createdByBag;linked.bagId=previous.id;linked.bagPeriodStart=previous.openedAt;linked.bagPeriodEnd=current.openedAt;linked.bagActiveHours=Number(current.durationHours);linked.bagPauses=Array.isArray(previous.pauses)?previous.pauses:[];}
+      current.previousEntryId=null;current.previousOpenedAt=null;current.previousKg=null;current.durationHours=null;current.periodDays=null;current.kgPerDay=null;current.cost=null;current.readingCreatedByBag=null;current.previousReadingOriginal=null;current.isOpen=true;saveBags();save();
+    }
+  }
+  if(sorted.length&&!sorted.some(b=>b.closedAt)){sorted.forEach((b,i)=>{if(i<sorted.length-1)b.isOpen=false;else b.isOpen=true;});saveBags();}
+})();;
+function ymd(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+function today(){return ymd(new Date());}
+function dateDiff(from,to){return Math.floor((Date.parse(to+'T00:00:00Z')-Date.parse(from+'T00:00:00Z'))/86400000);}
+function latestCleaning(type){return cleanings.filter(c=>c.type===type).sort((a,b)=>b.date.localeCompare(a.date)||Number(b.id)-Number(a.id))[0]||null;}
+function addCleaning(){
+  const date=$('cleanDate').value||today(),type=$('cleanType').value,note=$('cleanNote').value.trim();
+  if(!['petit','gros'].includes(type))return alert('Type de nettoyage invalide');
+  takeUndo();cleanings.push({id:Date.now(),type,date,note});saveCleanings();
+  $('cleanDate').value=today();$('cleanNote').value='';renderCleanings();
+}
+function delCleaning(id){
+  if(!confirm('Supprimer ce nettoyage ?'))return;takeUndo();
+  cleanings=cleanings.filter(c=>String(c.id)!==String(id));saveCleanings();renderCleanings();renderExtraServices();
+}
+function renderCleanings(){
+  const configs=[['petit','Petit nettoyage','cleanPetit'],['gros','Gros nettoyage','cleanGros']];
+  $('cleanStatus').innerHTML=configs.map(([type,label,key])=>{
+    const interval=Math.max(1,parseInt(set[key])|| (type==='petit'?3:30)),last=latestCleaning(type);
+    const elapsed=last?Math.max(0,dateDiff(last.date,today())):null,remaining=last?interval-elapsed:null;
+    const cls=!last||remaining<=0?'clean-red':remaining<=Math.max(1,Math.ceil(interval*.2))?'clean-orange':'clean-green';
+    const state=!last?'À planifier':remaining<=0?'En retard':remaining<=Math.max(1,Math.ceil(interval*.2))?'Bientôt':'À jour';
+    const lastText=last?last.date+' · '+elapsed+' j écoulé'+(elapsed>1?'s':''):'Aucun enregistré';
+    const due=last?(remaining<=0?'Échéance dépassée de '+Math.abs(remaining)+' j':'Prochaine échéance : '+addDays(last.date,interval)+' (dans '+remaining+' j)'):'Ajoute un premier nettoyage';
+    return '<div class="clean-status"><div class="clean-status-head"><b>'+label+'</b><span class="clean-badge '+cls+'">'+state+'</span></div><small class="m">Dernier : '+lastText+' · '+due+'</small></div>';
+  }).join('');
+  const list=cleanings.filter(c=>c.type==='petit'||c.type==='gros').slice().sort((a,b)=>b.date.localeCompare(a.date)||Number(b.id)-Number(a.id));
+  $('cleanHistory').innerHTML='<h3 style="margin:12px 0 4px">Historique</h3>'+(list.length?list.map(c=>'<div class="item"><div><b>'+ (c.type==='gros'?'Gros':'Petit')+' nettoyage</b><small>'+c.date+(c.note?' · '+escapeHtml(c.note):'')+'</small></div><button class="ib d" aria-label="Supprimer ce nettoyage" data-id="'+escapeHtml(c.id)+'" onclick="delCleaning(this.dataset.id)">✕</button></div>').join(''):'<small class="m">Aucun nettoyage enregistré.</small>');
+}
+function renderExtraServices(){
+  const configs=[['filtre','Nettoyage filtres','filterInterval']];
+  $('filterStatus').innerHTML=configs.map(([type,label,key])=>{
+    const list=cleanings.filter(c=>c.type===type).sort((a,b)=>b.date.localeCompare(a.date));const last=list[0]||null;
+    const interval=Math.max(1,parseInt(set[key])||15),elapsed=last?Math.max(0,dateDiff(last.date,today())):null,remaining=last?interval-elapsed:null;
+    const cls=!last||remaining<=0?'clean-red':remaining<=Math.max(1,Math.ceil(interval*.2))?'clean-orange':'clean-green';
+    const state=!last?'À planifier':remaining<=0?'En retard':remaining<=Math.max(1,Math.ceil(interval*.2))?'Bientôt':'À jour';
+    return '<div class="clean-status"><div class="clean-status-head"><b>'+label+'</b><span class="clean-badge '+cls+'">'+state+'</span></div><small class="m">Dernier : '+(last?last.date+' · prochaine échéance '+addDays(last.date,interval):'Aucun enregistré')+'</small></div>';
+  }).join('');
+  const fl=cleanings.filter(c=>c.type==='filtre').sort((a,b)=>b.date.localeCompare(a.date));
+  $('filterHistory').innerHTML='<h3 style="margin:12px 0 4px">Historique</h3>'+(fl.length?fl.map(c=>'<div class="item"><div><b>Filtres clim</b><small>'+c.date+(c.note?' · '+escapeHtml(c.note):'')+'</small></div><button class="ib d" data-id="'+escapeHtml(c.id)+'" onclick="delCleaning(this.dataset.id)">✕</button></div>').join(''):'<small class="m">Aucun passage enregistré.</small>');
+  const interval=Math.max(1,parseInt(set.annualInterval)||365),last=maintenance.slice().sort((a,b)=>b.date.localeCompare(a.date))[0]||null;
+  const elapsed=last?Math.max(0,dateDiff(last.date,today())):null,remaining=last?interval-elapsed:null;
+  const cls=!last||remaining<=0?'clean-red':remaining<=Math.max(30,Math.ceil(interval*.2))?'clean-orange':'clean-green';
+  const state=!last?'À planifier':remaining<=0?'En retard':remaining<=Math.max(30,Math.ceil(interval*.2))?'Bientôt':'À jour';
+  $('annualStatus').innerHTML='<div class="clean-status"><div class="clean-status-head"><b>Ramonage et révision</b><span class="clean-badge '+cls+'">'+state+'</span></div><small class="m">'+(last?'Dernier : '+last.date+' · '+escapeHtml(last.kind||'Entretien')+' · prochaine échéance '+addDays(last.date,interval)+(remaining<0?' (dépassée de '+Math.abs(remaining)+' j)':''):'Aucun passage enregistré')+'</small></div>';
+  const ml=maintenance.slice().sort((a,b)=>b.date.localeCompare(a.date));
+  $('maintHistory').innerHTML='<h3 style="margin:12px 0 4px">Historique</h3>'+(ml.length?ml.map(m=>'<div class="item"><div><b>'+escapeHtml(m.kind||'Entretien')+'</b><small>'+m.date+(m.note?' · '+escapeHtml(m.note):'')+'</small></div><button class="ib d" onclick="delMaintenance('+JSON.stringify(String(m.id))+')">✕</button></div>').join(''):'<small class="m">Aucun passage enregistré.</small>');
+}
+function addFilterCleaning(){const date=$('filterDate').value||today();takeUndo();cleanings.push({id:Date.now(),type:'filtre',date,note:$('filterNote').value.trim()});saveCleanings();$('filterDate').value=today();$('filterNote').value='';renderExtraServices();}
+function addMaintenance(){const date=$('maintDate').value||today();takeUndo();maintenance.push({id:Date.now(),date,kind:$('maintKind').value,note:$('maintNote').value.trim()});saveMaintenance();$('maintDate').value=today();$('maintNote').value='';renderExtraServices();}
+function delMaintenance(id){if(!confirm('Supprimer cet entretien ?'))return;takeUndo();maintenance=maintenance.filter(m=>String(m.id)!==String(id));saveMaintenance();renderExtraServices();}
+function duplicateEntry(yesterday){const type=$('type').value;const list=data.filter(e=>e.type===type).sort((a,b)=>b.date.localeCompare(a.date)||Number(b.id)-Number(a.id));if(!list.length)return alert('Aucun relevé de ce type à dupliquer.');const e=list[0];$('date').value=yesterday?addDays(today(),-1):today();$('jours').value=e.jours||1;$('temp').value=e.temp??'';$('note').value=e.note||'';if(type==='poele')$('kg').value=e.kg;else{$('mode').value='kwh';$('kwh').value=e.kwh;}typeChange();}
+function requestNotifications(){if(!('Notification'in window))return alert('Les notifications ne sont pas prises en charge par ce navigateur.');Notification.requestPermission().then(p=>alert(p==='granted'?'Notifications autorisées. Les rappels seront vérifiés à l’ouverture.':'Permission refusée ou non accordée.'));}
+function notifyOverdues(){if(!('Notification'in window)||Notification.permission!=='granted')return;const due=[];for(const [type,key,label] of [['petit','cleanPetit','petit nettoyage poêle'],['gros','cleanGros','gros nettoyage poêle'],['filtre','filterInterval','filtres de clim']]){const last=cleanings.filter(c=>c.type===type).sort((a,b)=>b.date.localeCompare(a.date))[0];if(last&&dateDiff(last.date,today())>=Math.max(1,parseInt(set[key])||1))due.push(label);}const last=maintenance.slice().sort((a,b)=>b.date.localeCompare(a.date))[0];if(last&&dateDiff(last.date,today())>=Math.max(1,parseInt(set.annualInterval)||365))due.push('entretien annuel du poêle');if(due.length)new Notification('Rappel entretien',{body:'Échéance(s) en retard : '+due.join(', ')});}
+function periodAverage(type,start,end){let sumV=0,days=0;data.filter(e=>e.type===type).forEach(e=>{const f=share(e,start,end);if(f>0){const n=Math.max(1,e.jours||1);sumV+=copFor(e)*f;days+=f;}});return days?sumV/days:null;}
+function driftText(type){const end=today(),start14=addDays(end,-13),prevStart=addDays(end,-27),prevEnd=addDays(end,-14);const curr=periodAverage(type,start14,end),prev=periodAverage(type,prevStart,prevEnd);if(curr===null||prev===null||prev<=0)return '<small class="m">Pas assez de relevés récents pour comparer les deux périodes de 14 jours.</small>';const pct=(prev-curr)/prev*100;return pct>15?'<div class="hint warn">⚠️ '+(type==='froid'?'SEER':'COP')+' moyen en baisse de '+pct.toFixed(0)+' % (14 derniers jours vs 14 précédents) : vérifier/nettoyer les filtres.</div>':'<small class="m">'+(type==='froid'?'SEER':'COP')+' récent '+curr.toFixed(2)+' vs '+prev.toFixed(2)+' sur la période précédente ('+pct.toFixed(1)+' %).</small>';}
+function unitCostSummary(){const hp=Number(set.pKwhKg)||4.8,eff=POELE_RDT,kgPrice=(Number(set.pSac)||0)/(Number(set.pKg)||15),wood=kgPrice/(hp*eff);const electrical=Number(set.pKwh)||0;const cop=copAvg()||Number(set.cop)||3.6;const cool=electrical/cop;$('unitCosts').innerHTML='<div class="item"><div>Chaleur poêle<small>'+fmt(kgPrice)+' / kg ÷ ('+hp.toFixed(1)+' kWh/kg × 90 %)</small></div><b>'+wood.toFixed(3).replace('.',',')+' €/kWh chaleur</b></div><div class="item"><div>Chaleur clim<small>'+fmt(electrical)+' / kWh électrique ÷ COP '+cop.toFixed(2)+' manuel/estimé</small></div><b>'+cool.toFixed(3).replace('.',',')+' €/kWh chaleur</b></div>'+(wood<=cool?'<small class="m">Au tarif actuel, le poêle est moins cher par kWh utile.</small>':'<small class="m">Au tarif actuel, la clim est moins chère par kWh utile.</small>');}
+function runReminders(){notifyOverdues();}
+function escapeHtml(value){return String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function show(t,b){
+  document.querySelectorAll('.tab').forEach(e=>e.classList.remove('on'));
+  $('tab-'+t).classList.add('on');
+  document.querySelectorAll('nav button').forEach(e=>e.classList.remove('on'));
+  b.classList.add('on');
+  render();
+}
+function lastIndex(){
+  const l=data.filter(e=>e.idx!==undefined).sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id)[0];
+  return l?l.idx:null;
+}
+function typeChange(){
+  const p=$('type').value==='poele',m=$('mode').value;
+  $('fPoele').style.display=p?'block':'none';
+  $('fKwh').style.display=p?'none':'block';
+  $('mKwh').style.display=m==='kwh'?'block':'none';
+  $('mIndex').style.display=m==='index'?'block':'none';
+  $('mHeures').style.display=m==='heures'?'flex':'none';
+  const li=lastIndex();
+  $('idxInfo').textContent=li!==null?'Dernier index enregistré : '+li+' kWh':'Premier relevé : il servira de point de départ (0 kWh ajouté).';
+}
+
+/* ---------- Périodes (relevés sur plusieurs jours) ---------- */
+function addDays(d,n){const x=new Date(d+'T12:00:00');x.setDate(x.getDate()+n);return ymd(x);}
+function spanDays(e){
+  const n=e.jours>1?e.jours:1,out=[];
+  for(let i=n-1;i>=0;i--)out.push(addDays(e.date,-i));
+  return out;
+}
+function activeHoursBetween(start,end,pauses){
+  const a=bagDate(start),b=bagDate(end);if(!a||!b||b<=a)return 0;
+  let hours=(b-a)/3600000;
+  (pauses||[]).forEach(p=>{const ps=bagDate(p.start),pe=bagDate(p.end)||b;if(!ps)return;const lo=Math.max(a,ps),hi=Math.min(b,pe);if(hi>lo)hours-=(hi-lo)/3600000;});
+  return Math.max(0,hours);
+}
+function bagEntryHours(e){return Number(e.bagActiveHours)>0?Number(e.bagActiveHours):activeHoursBetween(e.bagPeriodStart,e.bagPeriodEnd,e.bagPauses||[]);}
+function share(e,from,to){
+  if(e.bagPeriodStart&&e.bagPeriodEnd){
+    const total=bagEntryHours(e);if(!(total>0))return 0;
+    const lo=new Date(from+'T00:00:00'),hi=new Date(to+'T00:00:00');hi.setDate(hi.getDate()+1);
+    const periodStart=bagDate(e.bagPeriodStart),periodEnd=bagDate(e.bagPeriodEnd);if(!periodStart||!periodEnd)return 0;
+    const active=activeHoursBetween(new Date(Math.max(periodStart.getTime(),lo.getTime())).toISOString(),new Date(Math.min(periodEnd.getTime(),hi.getTime())).toISOString(),e.bagPauses||[]);
+    return Math.min(1,active/total);
+  }
+  const n=e.jours>1?e.jours:1;
+  if(e.date<from||addDays(e.date,-(n-1))>to)return 0;
+  const first=addDays(e.date,-(n-1))>from?addDays(e.date,-(n-1)):from;
+  const last=e.date<to?e.date:to;
+  const days=(d1,d2)=>Math.round((Date.parse(d2+'T00:00:00Z')-Date.parse(d1+'T00:00:00Z'))/86400000)+1;
+  return Math.max(0,days(first,last))/n;
+}
+
+/* ---------- Tarifs par année ---------- */
+function priceFor(year){
+  const p=prices[String(year)];
+  return{
+    pKwh:p&&p.pKwh>0?p.pKwh:set.pKwh,
+    pHc:p&&p.pHc>0?p.pHc:set.pHc,
+    pSac:p&&p.pSac>0?p.pSac:set.pSac
+  };
+}
+function yearOf(e){return parseInt(e.date.slice(0,4));}
+function kwhPrice(e){
+  const p=priceFor(yearOf(e));
+  if(p.pHc>0&&e.hc>0){const h=Math.min(100,e.hc)/100;return p.pKwh*(1-h)+p.pHc*h;}
+  return p.pKwh;
+}
+function cost(e){
+  if(e.type==='poele')return e.kg*(priceFor(yearOf(e)).pSac/set.pKg);
+  return e.kwh*kwhPrice(e);
+}
+function renderPrices(){
+  const ys=Object.keys(prices).sort().reverse();
+  $('priceList').innerHTML=ys.length?ys.map(y=>{
+    const p=prices[y];
+    return '<div class="item"><div><b>'+y+'</b><small>'+(p.pKwh>0?p.pKwh+' €/kWh':'élec : défaut')+(p.pHc>0?' · HC '+p.pHc:'')+' · sac '+(p.pSac>0?p.pSac+' €':'défaut')+'</small></div>'+
+    '<div><button class="ib" onclick="editYear(\''+y+'\')">✎</button><button class="ib d" onclick="delYear(\''+y+'\')">✕</button></div></div>';
+  }).join(''):'<small class="m">Aucun tarif par année : les tarifs actuels s\'appliquent partout.</small>';
+}
+function saveYear(){
+  const y=parseInt($('yrY').value);
+  if(!(y>=2000&&y<=2100))return alert('Année invalide');
+  const k=parseFloat($('yrK').value),h=parseFloat($('yrH').value),s=parseFloat($('yrS').value);
+  if(!(k>0)&&!(s>0))return alert('Indique au moins le prix du kWh ou du sac');
+  prices[String(y)]={pKwh:k>0?k:0,pHc:h>0?h:0,pSac:s>0?s:0};
+  savePrices();
+  ['yrY','yrK','yrH','yrS'].forEach(i=>$(i).value='');
+  alert('Tarif '+y+' enregistré ✓');render();
+}
+function editYear(y){
+  const p=prices[y];if(!p)return;
+  $('yrY').value=y;$('yrK').value=p.pKwh||'';$('yrH').value=p.pHc||'';$('yrS').value=p.pSac||'';
+  window.scrollTo(0,document.body.scrollHeight);
+}
+function delYear(y){
+  if(!confirm('Supprimer le tarif '+y+' ?'))return;
+  delete prices[y];savePrices();render();
+}
+
+/* ---------- Météo + COP / SEER ---------- */
+function interp(tab,t){
+  if(t<=tab[0][0])return tab[0][1];
+  if(t>=tab[tab.length-1][0])return tab[tab.length-1][1];
+  for(let i=1;i<tab.length;i++){
+    if(t<=tab[i][0]){
+      const a=tab[i-1],b=tab[i];
+      return a[1]+(b[1]-a[1])*(t-a[0])/(b[0]-a[0]);
+    }
+  }
+  return set.cop;
+}
+function tempOf(e){
+  // Une température saisie explicitement reste prioritaire, y compris pour un relevé lié à un sac.
+  if(e.temp!==undefined&&e.temp!==null&&String(e.temp).trim()!==''&&Number.isFinite(Number(e.temp)))return Number(e.temp);
+  if(e.bagPeriodStart&&e.bagPeriodEnd){
+    const bagTemp=bagTempSummary(e.bagPeriodStart,e.bagPeriodEnd,e.bagPauses||[]);
+    return bagTemp.mean;
+  }
+  const l=spanDays(e).map(d=>wlog[d]).filter(t=>t!==undefined&&Number.isFinite(Number(t)));
+  if(!l.length)return undefined;
+  return Math.round(l.reduce((s,t)=>s+Number(t),0)/l.length*10)/10;
+}
+function copFor(e){
+  const t=tempOf(e);
+  if(e.type==='froid'){
+    if(!set.copAuto||t===undefined)return set.seer;
+    return interp(EER_COOL,t);
+  }
+  if(!set.copAuto||t===undefined)return set.cop;
+  return interp(COP_HEAT,t);
+}
+function copAvg(){
+  const l=data.filter(e=>e.type==='chaud'&&tempOf(e)!==undefined&&e.kwh>0);
+  if(!set.copAuto||!l.length)return set.cop;
+  const w=l.reduce((s,e)=>s+e.kwh,0);
+  return l.reduce((s,e)=>s+copFor(e)*e.kwh,0)/w;
+}
+function seerAvg(from,to){
+  let el=0,fr=0;
+  data.filter(e=>e.type==='froid'&&e.kwh>0).forEach(e=>{
+    const f=from?share(e,from,to):1;
+    if(!f)return;
+    el+=e.kwh*f;fr+=e.kwh*f*copFor(e);
+  });
+  return el>0?{seer:fr/el,el:el,fr:fr}:null;
+}
+const WEATHER_TIMEOUT_MS=9000;
+async function weatherJson(url){
+  const controller=new AbortController();
+  const timer=setTimeout(()=>controller.abort(),WEATHER_TIMEOUT_MS);
+  try{
+    const response=await fetch(url,{signal:controller.signal});
+    if(!response.ok)throw new Error('HTTP '+response.status);
+    return await response.json();
+  }finally{clearTimeout(timer);}
+}
+function getPos(){
+  return new Promise(async(res,rej)=>{
+    const city=(set.city||'').trim();
+    if(set.lat!==null&&set.lon!==null&&(!city||set.cityFor===city))return res({lat:set.lat,lon:set.lon});
+    async function byCity(){
+      if(!city)return false;
+      try{
+        const j=await weatherJson('https://geocoding-api.open-meteo.com/v1/search?count=1&language=fr&name='+encodeURIComponent(city));
+        if(j.results&&j.results.length){
+          set.lat=j.results[0].latitude;set.lon=j.results[0].longitude;set.cityFor=city;saveSetLS();
+          res({lat:set.lat,lon:set.lon});return true;
+        }
+      }catch(e){}
+      return false;
+    }
+    if(city&&await byCity())return;
+    if(!navigator.geolocation)return rej('nopos');
+    navigator.geolocation.getCurrentPosition(p=>{
+      set.lat=Math.round(p.coords.latitude*100)/100;set.lon=Math.round(p.coords.longitude*100)/100;set.cityFor='';saveSetLS();
+      res({lat:set.lat,lon:set.lon});
+    },()=>rej('nopos'),{timeout:WEATHER_TIMEOUT_MS});
+  });
+}
+function weatherUrl(base,p,a,d){
+  return base+'?latitude='+p.lat+'&longitude='+p.lon+'&start_date='+a+'&end_date='+d+'&daily=temperature_2m_mean&timezone=auto';
+}
+async function loadWeatherRange(start,end,p){
+  const yest=ymd(new Date(Date.now()-86400000));
+  const archEnd=ymd(new Date(Date.now()-5*86400000));
+  const jobs=[];
+  if(start<=archEnd){
+    const b=archEnd<end?archEnd:end;
+    if(start<=b)jobs.push(weatherJson(weatherUrl('https://archive-api.open-meteo.com/v1/archive',p,start,b)));
+  }
+  const forecastStart=start>archEnd?start:addDays(archEnd,1);
+  const forecastEnd=end<yest?end:yest;
+  if(forecastStart<=forecastEnd)jobs.push(weatherJson(weatherUrl('https://api.open-meteo.com/v1/forecast',p,forecastStart,forecastEnd)));
+  const results=await Promise.all(jobs);
+  let changed=false;
+  results.forEach(j=>{
+    if(j.daily&&j.daily.time)j.daily.time.forEach((d,i)=>{
+      const t=j.daily.temperature_2m_mean[i];
+      if(t!==null&&t!==undefined){const value=Math.round(t*10)/10;if(wlog[d]!==value){wlog[d]=value;changed=true;}}
+    });
+  });
+  if(changed)saveW();
+  return changed;
+}
+async function fetchTemp(){
+  const d=$('date').value||today();
+  const n=parseInt($('jours').value)>1?parseInt($('jours').value):1;
+  const a=addDays(d,-(n-1));
+  $('tempInfo').textContent='Recherche…';
+  try{
+    let l=[];
+    for(let i=0;i<n;i++){const x=addDays(a,i);if(wlog[x]!==undefined)l.push(wlog[x]);}
+    if(l.length!==n){
+      const p=await getPos();
+      await loadWeatherRange(a,d,p);
+      l=[];for(let i=0;i<n;i++){const x=addDays(a,i);if(wlog[x]!==undefined)l.push(wlog[x]);}
+    }
+    if(!l.length)throw new Error('Aucune température disponible');
+    const m=Math.round(l.reduce((sum,t)=>sum+t,0)/l.length*10)/10;
+    $('temp').value=m;
+    $('tempInfo').textContent=l.length===n?'Moyenne du '+a+' au '+d+' : '+m+' °C':'Moyenne météo partielle ('+l.length+'/'+n+' jours) : '+m+' °C';
+  }catch(e){$('tempInfo').textContent='Impossible (hors ligne, GPS refusé ou date future). Saisis à la main ou indique une ville dans Réglages.';}
+}
+let weatherSyncPromise=null;
+function syncWeather(){
+  if(weatherSyncPromise)return weatherSyncPromise;
+  weatherSyncPromise=syncWeatherTask().finally(()=>{weatherSyncPromise=null;});
+  return weatherSyncPromise;
+}
+async function syncWeatherTask(){
+  try{
+    const yest=ymd(new Date(Date.now()-86400000));
+    const keys=Object.keys(wlog).sort();
+    let start;
+    if(keys.length){
+      const d=new Date(keys[keys.length-1]+'T12:00:00');d.setDate(d.getDate()+1);start=ymd(d);
+    }else{
+      start=data.length?data.map(e=>addDays(e.date,-((e.jours>1?e.jours:1)-1))).sort()[0]:ymd(new Date(Date.now()-60*86400000));
+    }
+    if(start>yest){$('wInfo').textContent='Journal météo à jour ('+keys.length+' jours)';return;}
+    $('wInfo').textContent='Journal météo : actualisation en arrière-plan…';
+    const p=await getPos();
+    const changed=await loadWeatherRange(start,yest,p);
+    $('wInfo').textContent='Journal météo : '+Object.keys(wlog).length+' jours';
+    if(changed)render();
+  }catch(err){$('wInfo').textContent='Météo indisponible (hors ligne ou position non définie : indique une ville).';}
+}
+function rebuildW(){wlog={};saveW();render();syncWeather();}
+  /* ---------- Saisie ---------- */
+function readForm(){
+  const type= $ ('type').value,date= $ ('date').value;
+  if(!date){alert('Date manquante');return null;}
+  const e={id:editId||Date.now(),type,date,note: $ ('note').value};
+  const t=parseFloat( $ ('temp').value);if(!isNaN(t))e.temp=t;
+  const j=parseInt( $ ('jours').value);if(j>1)e.jours=j;
+  if(type==='poele'){
+    const kg=parseFloat( $ ('kg').value);
+    if(!(kg>0)){alert('Indique les kg');return null;}
+    e.kg=kg;
+  }else{
+    const m= $ ('mode').value;
+    if(m==='kwh'){
+      const k=parseFloat( $ ('kwh').value);if(!(k>0)){alert('Indique les kWh');return null;}
+      e.kwh=k;
+    }else if(m==='heures'){
+      const w=parseFloat( $ ('hW').value),h=parseFloat( $ ('hH').value);
+      if(!(w>0&&h>0)){alert('Indique W et heures');return null;}
+      e.kwh=Math.round(w*h/10)/100;e.note=(e.note?e.note+' · ':'')+w+' W × '+h+' h';
+    }else{
+      const n=parseFloat( $ ('idxNew').value);if(isNaN(n)){alert('Indique l\'index');return null;}
+      const li=lastIndex();
+      e.kwh=li===null?0:Math.round((n-li)*100)/100;
+      if(e.kwh<0&&!confirm('⚠️ Le nouvel index est inférieur au précédent (compteur remis à zéro ou erreur possible). Continuer avec cette saisie ?'))return null;if(e.kwh<0)e.kwh=Math.abs(e.kwh);
+      e.idx=n;
+    }
+    if(priceFor(parseInt(date.slice(0,4))).pHc>0){
+      const h=prompt('% de cette conso en heures creuses (0 à 100) ?','0');
+      const hv=parseFloat(h);if(!isNaN(hv))e.hc=hv;
+    }
+  }
+  return e;
+}
+function addEntry(){
+  const e=readForm();if(!e)return;
+  const days=Math.max(1,Number(e.jours)||1),qty=e.type==='poele'?Number(e.kg):Number(e.kwh),perDay=qty/days;
+  const warnings=[];
+  if(e.type==='poele'&&perDay>set.stoveKw*24/(set.pKwhKg*POELE_RDT)*1.5)warnings.push('Consommation de granulés très élevée pour la durée saisie.');
+  if(e.type!=='poele'&&perDay>6*24)warnings.push('Consommation électrique très élevée pour la durée saisie (au-delà de 11 kW moyens).');
+  if(e.type==='chaud'&&isHeatingSeason(e.date)){
+    const prior=data.filter(x=>x.type==='chaud').sort((a,b)=>b.date.localeCompare(a.date))[0];
+    if(prior&&dateDiff(prior.date,e.date)>Math.max(7,(Number(e.jours)||1)+3))warnings.push('Plusieurs jours sans relevé en période de chauffe ('+dateDiff(prior.date,e.date)+' jours depuis le précédent).');
+  }
+  if(warnings.length&&!confirm('⚠️ Vérification de saisie :\n• '+warnings.join('\n• ')+'\n\nEnregistrer quand même ?'))return;
+  if(e.type==='poele'&&!editId){const span=Math.max(1,Number(e.jours)||1),a=new Date(addDays(e.date,-span+1)+'T00:00:00').getTime(),b=new Date(addDays(e.date,1)+'T00:00:00').getTime();const collisions=bagLog.filter(x=>x.closedAt&&overlapHours(a,new Date(b).toISOString(),x.openedAt,x.closedAt)>0);if(collisions.length&&!confirm('⚠️ Ce relevé manuel chevauche '+collisions.length+' période(s) déjà comptée(s) à la clôture de sac. Le conserver risque un double comptage. Enregistrer quand même ?'))return;}
+  takeUndo();const wasEdit=!!editId;
+  if(editId){data=data.map(x=>x.id===editId?e:x);}else data.push(e);
+  if(warnings.length){let flags=JSON.parse(localStorage.getItem('conso_alertdays')||'[]');flags.push(e.date);localStorage.setItem('conso_alertdays',JSON.stringify([...new Set(flags)]));}
+  save();cancelEdit(true);alert(wasEdit?'Modifié ✓':'Ajouté ✓');render();syncWeather();
+}
+function cancelEdit(silent){
+  editId=null;
+  ['kwh','kg','note','temp','idxNew','hW','hH','jours'].forEach(i=> $ (i).value='');
+  $('date').value=today();
+  $('tempInfo').textContent='Vide = moyenne prise dans le journal météo.';
+  $('addTitle').textContent='Nouvelle entrée';
+  $('addBtn').textContent='Ajouter';
+  $('cancelBtn').style.display='none';
+  typeChange();
+}
+function editEntry(id){
+  const e=data.find(x=>x.id===id);if(!e)return;
+  editId=id;
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('on'));
+  $('tab-add').classList.add('on');
+  document.querySelectorAll('nav button').forEach((b,i)=>b.classList.toggle('on',i===1));
+   $ ('type').value=e.type; $ ('date').value=e.date;$('note').value=e.note||'';
+  $('temp').value=e.temp!==undefined?e.temp:'';
+  $('jours').value=e.jours||'';
+   $ ('mode').value='kwh';
+  if(e.type==='poele') $ ('kg').value=e.kg;else $('kwh').value=e.kwh;
+  $('addTitle').textContent='Modifier l\'entrée';
+  $('addBtn').textContent='Enregistrer la modification';
+   $ ('cancelBtn').style.display='block';
+  typeChange();window.scrollTo(0,0);
+}
+function delEntry(id){if(!confirm('Supprimer ?'))return;takeUndo();data=data.filter(e=>e.id!==id);save();render();}
+function addStock(){const n=parseInt($('sacs').value),price=parseFloat($('buyPrice').value),supplier=$('buySupplier').value.trim();if(!(n>0))return alert('Nombre de sacs invalide');takeUndo();stock.push({id:Date.now(),date:today(),sacs:n,price:price>0?price:null,supplier});saveStock();$('sacs').value='';$('buyPrice').value='';$('buySupplier').value='';alert('Stock mis à jour ✓');render();}
+function fmt(n){return n.toFixed(2).replace('.',',')+' €';}
+function sum(list,from,to){
+  let c=0,k=0,g=0;
+  list.forEach(e=>{
+    const f=from?share(e,from,to):1;
+    if(!f)return;
+    c+=cost(e)*f;
+    if(e.type==='poele')g+=e.kg*f;else k+=e.kwh*f;
+  });
+  return{c:c,k:k,g:g};
+}
+function seasonStart(d){return (d.getMonth()>=6?d.getFullYear():d.getFullYear()-1);}
+
+/* ---------- Graphique ---------- */
+function setChart(v,b){
+  chartDev=v;
+  b.parentNode.querySelectorAll('button').forEach(x=>x.classList.remove('on'));
+  b.classList.add('on');drawChart();
+}
+function drawChart(){
+  const el=$('chart');if(!el)return;
+  const bins={};
+  data.forEach(e=>{
+    const t=tempOf(e);if(t===undefined||!Number.isFinite(Number(t)))return;
+    let chartFraction=1;if(e.bagPeriodStart&&e.bagPeriodEnd){chartFraction=share(e,$('chartFrom').value||'0000-01-01',$('chartTo').value||'9999-12-31');if(!(chartFraction>0))return;}else{if($('chartFrom').value&&e.date<$('chartFrom').value)return;if($('chartTo').value&&e.date>$('chartTo').value)return;}
+    const isClim=e.type==='chaud'||e.type==='froid';
+    if(chartDev==='clim'&&!isClim)return;
+    if(chartDev==='poele'&&e.type!=='poele')return;
+    const value=(isClim?e.kwh:e.kg)*chartFraction;
+    if(!(value>0))return;
+    const days=(e.bagPeriodStart?bagEntryHours(e)/24:(e.jours>1?e.jours:1))*chartFraction;
+    const low=Math.floor(Number(t)/5)*5,key=String(low);
+    if(!bins[key])bins[key]={low,chaud:0,froid:0,poele:0,days:{chaud:0,froid:0,poele:0}};
+    bins[key][e.type]+=value;
+    bins[key].days[e.type]+=days;
+  });
+  const rows=Object.values(bins).sort((a,b)=>a.low-b.low);
+  if(!rows.length){el.innerHTML='';$('chartInfo').textContent='Aucun relevé avec température pour les filtres sélectionnés.';return;}
+  const max={chaud:0,froid:0,poele:0};
+  rows.forEach(r=>['chaud','froid','poele'].forEach(k=>{if(r.days[k]>0)max[k]=Math.max(max[k],r[k]/r.days[k]);}));
+  const labels={chaud:'Clim chaud · kWh/j',froid:'Clim froid · kWh/j',poele:'Poêle · kg/j'};
+  const colors={chaud:'#ef4444',froid:'#38bdf8',poele:'#fb923c'};
+  el.innerHTML=rows.map(r=>{
+    const upper=r.low+5;
+    const series=['chaud','froid','poele'].filter(k=>chartDev==='all'||(chartDev==='clim'&&k!=='poele')||(chartDev==='poele'&&k==='poele'));
+    return '<div style="padding:8px 0;border-bottom:1px solid var(--bd)"><b style="font-size:13px">'+r.low+' à '+upper+' °C</b>'+series.map(k=>{
+      const avg=r.days[k]>0?r[k]/r.days[k]:0,width=max[k]>0?Math.max(avg>0?2:0,avg/max[k]*100):0;
+      return '<div style="display:grid;grid-template-columns:125px 1fr 70px;gap:7px;align-items:center;margin-top:5px;font-size:11px;color:var(--mut)"><span>'+labels[k]+'</span><div style="height:10px;background:var(--bd);border-radius:5px;overflow:hidden"><i style="display:block;width:'+width+'%;height:100%;background:'+colors[k]+'"></i></div><b style="text-align:right;color:var(--tx)">'+avg.toFixed(2)+'</b></div>';
+    }).join('')+'</div>';
+  }).join('');
+  $('chartInfo').textContent='Chaque relevé multi-jours est converti en moyenne journalière (kWh ou kg ÷ nombre de jours) puis affecté à sa tranche de 5 °C selon sa température moyenne. Les moyennes sont calculées par jours couverts ; les filtres Clim et Poêle ci-dessus s’appliquent.';
+}
+
+
+
+function drawPeriodChart(){
+  const el=$('periodChart');if(!el)return;const from=$('chartFrom').value||'0000-01-01',to=$('chartTo').value||'9999-12-31',bins={};
+  const ensure=key=>{if(!bins[key])bins[key]={chaud:0,froid:0,poele:0,total:0};return bins[key];};
+  data.forEach(e=>{
+    if(e.bagPeriodStart&&e.bagPeriodEnd){
+      const periodStart=bagDate(e.bagPeriodStart),periodEnd=bagDate(e.bagPeriodEnd),limitStart=new Date(from+'T00:00:00'),limitEnd=new Date(to+'T23:59:59.999');
+      if(!periodStart||!periodEnd||periodEnd<limitStart||periodStart>limitEnd)return;
+      let cursor=new Date(Math.max(periodStart.getTime(),limitStart.getTime()));
+      while(cursor<periodEnd&&cursor<=limitEnd){let key,bucketStart,bucketEnd;if(chartBucket==='week'){bucketStart=new Date(cursor);bucketStart.setHours(0,0,0,0);bucketStart.setDate(bucketStart.getDate()-((bucketStart.getDay()+6)%7));bucketEnd=new Date(bucketStart);bucketEnd.setDate(bucketEnd.getDate()+7);key=ymd(bucketStart);}else{key=ymd(cursor).slice(0,7);bucketStart=new Date(key+'-01T00:00:00');bucketEnd=new Date(bucketStart);bucketEnd.setMonth(bucketEnd.getMonth()+1);}
+        const lo=new Date(Math.max(periodStart.getTime(),limitStart.getTime(),bucketStart.getTime())),hi=new Date(Math.min(periodEnd.getTime(),limitEnd.getTime()+1,bucketEnd.getTime()));if(hi>lo){const portion=activeHoursBetween(lo.toISOString(),hi.toISOString(),e.bagPauses||[])/bagEntryHours(e);const c=cost(e)*portion,v=ensure(key);v[e.type]+=c;v.total+=c;}cursor=bucketEnd;
+      }
+    }else{
+      if(e.date<from||e.date>to)return;let key;if(chartBucket==='week'){const d=new Date(e.date+'T12:00:00');d.setDate(d.getDate()-((d.getDay()+6)%7));key=ymd(d);}else key=e.date.slice(0,7);const v=ensure(key),c=cost(e)/(Math.max(1,Number(e.jours)||1));v[e.type]+=c;v.total+=c;
+    }
+  });
+  const rows=Object.entries(bins).sort((a,b)=>a[0].localeCompare(b[0])).slice(-24);if(!rows.length){el.innerHTML='<small class="m">Aucune donnée pour cette période.</small>';return;}const max=Math.max(1,...rows.map(x=>x[1].total));el.innerHTML=rows.map(([k,v])=>'<div class="item"><div style="flex:1">'+(chartBucket==='week'?'Semaine du ':'')+k+'<div class="pbar"><div style="width:'+(v.total/max*100)+'%;background:linear-gradient(90deg,#f97316 0 '+(v.chaud/max*100)+'%,#38bdf8 '+(v.chaud/max*100)+'% '+((v.chaud+v.froid)/max*100)+'%,#a16207 '+((v.chaud+v.froid)/max*100)+'% 100%)"></div></div><small>Chaud '+fmt(v.chaud)+' · Froid '+fmt(v.froid)+' · Poêle '+fmt(v.poele)+'</small></div><b>'+fmt(v.total)+'</b></div>').join('');
+}
+
+/* ---------- Affichage ---------- */
+function render(){
+  const now=new Date(),ym=today().slice(0,7);
+  const mA=ym+'-01',mB=ym+'-31';
+  const m=sum(data.filter(e=>share(e,mA,mB)>0),mA,mB);
+  $('mCost').textContent=fmt(m.c);
+  $('mDetail').textContent=m.k.toFixed(1)+' kWh clim · '+m.g.toFixed(1)+' kg granulés';
+  if(set.budget>0){
+    const p=m.c/set.budget*100;
+    $('budBar').style.width=Math.min(100,p)+'%';
+    $('budBar').style.background=p>=100?'#ef4444':p>=80?'#f59e0b':'#22c55e';
+    $('budTxt').textContent='Budget mensuel : '+fmt(m.c)+' / '+fmt(set.budget)+' ('+Math.round(p)+' %)';
+     $ ('alertBox').innerHTML=p>=100?'<div class="card warn">⚠️ Budget mensuel dépassé</div>':p>=80?'<div class="card warn">⚠️ Tu approches de ton budget mensuel</div>':'';
+  }else{ $ ('budBar').style.width='0'; $ ('budTxt').textContent=''; $ ('alertBox').innerHTML='';}
+  const sy=seasonStart(now);
+  const sA=sy+'-07-01',sB=(sy+1)+'-06-30';
+  const y=sum(data.filter(e=>share(e,sA,sB)>0),sA,sB);
+  $('yCost').textContent=fmt(y.c);
+  $('yDetail').textContent=y.k.toFixed(1)+' kWh clim · '+y.g.toFixed(1)+' kg granulés (saison '+sy+'-'+(sy+1)+')';
+  const seasonElapsed=Math.max(1,dateDiff(sA,today())+1),forecast=y.c/seasonElapsed*365;const prevA=(sy-1)+'-07-01',prevCut=addDays(today(),-365),prevB=prevCut<(sy)+'-06-30'?prevCut:(sy)+'-06-30';const prevCost=prevB>=prevA?sum(data.filter(e=>share(e,prevA,prevB)>0),prevA,prevB).c:0;const currentTo=today()<sB?today():sB;const comparable=sum(data.filter(e=>share(e,sA,currentTo)>0),sA,currentTo).c;const diff=comparable-prevCost,pct=prevCost?diff/prevCost*100:null;$('budgetExtra').innerHTML='<div class="hint">Prévision saison au rythme actuel : <b>'+fmt(forecast)+'</b> (annualisation simple).</div><div class="hint">Même période saison précédente : '+fmt(prevCost)+' · écart '+(diff>=0?'+':'−')+fmt(Math.abs(diff))+(pct===null?' (pas de base comparable)':', '+(pct>=0?'+':'')+pct.toFixed(1)+' %')+'</div>';
+
+  const seasonHeat=data.filter(e=>(e.type==='chaud'||e.type==='poele')&&share(e,sA,sB)>0);
+  let actualHeatCost=0,heatProduced=0,allClimCost=0,allPoeleCost=0;
+  seasonHeat.forEach(e=>{
+    const fraction=share(e,sA,sB),year=yearOf(e);
+    if(e.type==='chaud'){
+      const heat=e.kwh*fraction*copFor(e);
+      heatProduced+=heat;
+      actualHeatCost+=cost(e)*fraction;
+      allClimCost+=heat/Math.max(copFor(e),0.01)*kwhPrice(e);
+      allPoeleCost+=heat/(set.pKwhKg*POELE_RDT)*priceFor(year).pSac/set.pKg;
+    }else{
+      const heat=e.kg*fraction*set.pKwhKg*POELE_RDT;
+      heatProduced+=heat;
+      actualHeatCost+=cost(e)*fraction;
+      allClimCost+=heat/Math.max(copFor(e),0.01)*kwhPrice(e);
+      allPoeleCost+=heat/(set.pKwhKg*POELE_RDT)*priceFor(year).pSac/set.pKg;
+    }
+  });
+  const bestCost=Math.min(allClimCost,allPoeleCost);
+  const bestName=allClimCost<=allPoeleCost?'Tout à la clim':'Tout au poêle';
+  const saving=actualHeatCost-bestCost;
+  const savingPct=actualHeatCost>0?saving/actualHeatCost*100:0;
+  const gros=latestCleaning('gros');const since=gros?sum(data.filter(e=>e.type==='poele'&&e.date>gros.date),addDays(gros.date,1),today()).g:0;const lim=Number(set.burnLimit)||0;$('burnSinceClean').innerHTML='<div class="item"><div>Granulés brûlés depuis le dernier gros nettoyage<small>'+(gros?'Depuis le '+gros.date:'Aucun gros nettoyage enregistré')+'</small></div><b class="'+(lim>0&&since>=lim?'warn':'')+'">'+since.toFixed(1)+' kg</b></div>'+(lim>0&&since>=lim?'<div class="hint warn">⚠️ Seuil de '+lim+' kg dépassé depuis le gros nettoyage.</div>':'');
+  $('cmp').innerHTML=
+    '<div class="item"><div>Ta saison réelle<small>coût réel clim chauffage + poêle</small></div><b>'+fmt(actualHeatCost)+'</b></div>'+
+    '<div class="item"><div>Tout à la clim<small>même chaleur ('+heatProduced.toFixed(0)+' kWh), COP estimé par température et tarif électrique de chaque année</small></div><b>'+fmt(allClimCost)+'</b></div>'+
+    '<div class="item"><div>Tout au poêle<small>même chaleur · PCI '+set.pKwhKg.toFixed(1)+' kWh/kg · rendement '+Math.round(POELE_RDT*100)+' % · prix des sacs par année</small></div><b>'+fmt(allPoeleCost)+'</b></div>'+
+    '<div class="item"><div>Meilleure option : '+bestName+'<small>'+(saving>=0?'Économie possible':'Surcoût estimé')+' par rapport à la saison réelle</small></div><b class="'+(saving>=0?'ok':'warn')+'">'+fmt(Math.abs(saving))+' ('+(savingPct>=0?'+':'')+savingPct.toFixed(1)+' %)</b></div>'+
+    '<small class="m">Repères plaques : Toshiba chauffage 5,5 kW pour 1,52 kW (COP 3,62 à 7 °C) ; froid 4,6 kW pour 1,35 kW (EER 3,41 à 35 °C). Poêle Superior Cleo : 6 kW nominal.</small>';
+  unitCostSummary();
+  const bought=stock.reduce((s,x)=>s+x.sacs,0)*set.pKg;
+  if(bought>0){
+    const recordedUsed=data.filter(e=>e.type==='poele').reduce((s,e)=>s+Number(e.kg||0),0);const currentBag=sortedBags().slice(-1)[0];const meanHours=meanBagActiveHours();const openHours=currentBag&&currentBag.isOpen!==false?bagActiveHours(currentBag,new Date()):0;const currentConsumed=currentBag&&currentBag.isOpen!==false&&meanHours>0?Number(currentBag.kg||0)*Math.min(1,openHours/meanHours):0;const used=recordedUsed+currentConsumed;
+    const left=Math.max(0,bought-used);
+    $('stock').textContent=(left/set.pKg).toFixed(1)+' sacs ('+left.toFixed(0)+' kg)';
+    const from14=addDays(today(),-13),recent=data.filter(e=>e.type==='poele'&&share(e,from14,today())>0);let used14=0,active14=0;recent.forEach(e=>{const f=share(e,from14,today());used14+=Number(e.kg||0)*f;active14+=e.bagPeriodStart?bagEntryHours(e)*f:Math.max(1,Number(e.jours)||1)*24*f;});const rate=active14>0?used14/active14:0,sacsLeft=left/set.pKg,remainingActiveHours=rate>0?left/rate:0,openPaused=bagLog.some(b=>b.isOpen&&pauseStatus(b,new Date()));
+    $('stockTxt').textContent=rate>0?(openPaused?'≈ '+remainingActiveHours.toFixed(1)+' heures de chauffe restantes au rythme observé; la date de rupture dépendra de la reprise.':'≈ '+(remainingActiveHours/24).toFixed(1)+' jours de chauffe restants · rythme actif '+(rate*24).toFixed(2)+' kg/j de chauffe'):'Pas assez de données récentes pour estimer la rupture.';
+    const daysLeft=rate>0?left/(rate*24):Infinity,threshold=Math.max(0,Number(set.stockDays)||0);$('stockAlert').innerHTML=threshold>0&&daysLeft<threshold?'<div class="hint warn">⚠️ Stock bas : environ '+daysLeft.toFixed(1)+' jours d’autonomie (seuil '+threshold+' jours).</div>':'';
+  }else{ $('stock').textContent='—';$('stockTxt').textContent='Ajoute tes achats dans l\'onglet Saisie.';$('stockAlert').innerHTML='';}
+
+  const months=[];
+  for(let i=11;i>=0;i--){const d=new Date(now.getFullYear(),now.getMonth()-i,1);months.push(d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'));}
+  const parts=months.map(k=>{
+    const a=k+'-01',b=k+'-31',l=data.filter(e=>share(e,a,b)>0);
+    return{chaud:sum(l.filter(e=>e.type==='chaud'),a,b).c,froid:sum(l.filter(e=>e.type==='froid'),a,b).c,poele:sum(l.filter(e=>e.type==='poele'),a,b).c};
+  });
+  const tot=parts.map(p=>p.chaud+p.froid+p.poele),mx=Math.max(...tot,1);
+  $('bars').innerHTML=months.map((k,i)=>{
+    const p=parts[i],h=tot[i]/mx*100;
+    const seg=(v,c)=>v>0?'<i class="'+c+'" style="height:'+(v/tot[i]*100)+'%"></i>':'';
+    return '<div class="bar"><div style="font-size:9px">'+(tot[i]>0?Math.round(tot[i]):'')+'</div><div class="st" style="height:'+h+'%">'+seg(p.chaud,'c-chaud')+seg(p.froid,'c-froid')+seg(p.poele,'c-poele')+'</div>'+MONTHS[parseInt(k.slice(5))-1]+'</div>';
+  }).join('');
+
+  const sr=seerAvg(sA,sB);
+  $('seerDrift').innerHTML=driftText('froid')+'<br>'+driftText('chaud');
+  $('seerBox').innerHTML=sr?
+    '<div class="big">SEER ≈ '+sr.seer.toFixed(2)+'</div>'+
+    '<div style="color:var(--mut);font-size:14px;margin-top:4px">'+sr.fr.toFixed(0)+' kWh de froid produits pour '+sr.el.toFixed(0)+' kWh électriques</div>'+
+    '<small class="m">Estimation pondérée par la température extérieure (courbe générique inverter).</small>':
+    '<small class="m">Aucun relevé de froid sur cette saison.</small>';
+  drawChart();drawPeriodChart();
+  renderCleanings();
+  renderExtraServices();
+  renderPrices();
+  renderHist();
+  const set2=(id,v)=>{if($(id)&&document.activeElement!==$(id))$(id).value=v;};
+  set2('pKwh',set.pKwh);set2('pHc',set.pHc||'');set2('hcA',set.hcA);set2('hcB',set.hcB);
+  set2('pSac',set.pSac);set2('pKg',set.pKg);set2('pKwhKg',set.pKwhKg);
+  set2('cop',set.cop);set2('seer',set.seer);set2('copAuto',set.copAuto?'1':'0');
+  set2('budget',set.budget||'');set2('city',set.city||'');
+  set2('cleanPetit',set.cleanPetit||3);set2('cleanGros',set.cleanGros||30);set2('burnLimit',set.burnLimit||0);set2('stockLimit',set.stockLimit??3);set2('annualInterval',set.annualInterval||365);set2('filterInterval',set.filterInterval||15);set2('hopperKg',set.hopperKg||15);set2('stoveKw',set.stoveKw||6);set2('stoveEff',set.stoveEff||90);set2('co2Elec',set.co2Elec??.06);set2('co2Pellet',set.co2Pellet??.03);set2('savingDegree',set.savingDegree??7);set2('goalPct',set.goalPct??10);set2('backupInterval',set.backupInterval||7);if($('backupCopy'))$('backupCopy').checked=!!set.backupCopy;set2('themeMode',themeMode);
+  const lb=localStorage.getItem('conso_lastbk');
+  $('lastBk').textContent=lb?'Dernière sauvegarde : '+lb:'Aucune sauvegarde faite pour l\'instant.';
+  renderEnhancements();
+  renderBags();
+}
+
+/* ---------- Historique ---------- */
+function setF(k,v,b){
+  flt[k]=v;
+  b.parentNode.querySelectorAll('button').forEach(x=>x.classList.remove('on'));
+  b.classList.add('on');renderHist();
+}
+function renderHist(){
+  const now=new Date(),ym=today().slice(0,7),sy=seasonStart(now);
+  let a='0000-01-01',b='9999-12-31';
+  if(flt.per==='month'){a=ym+'-01';b=ym+'-31';}
+  else if(flt.per==='season'){a=sy+'-07-01';b=(sy+1)+'-06-30';}
+  else if(flt.per==='year'){a=now.getFullYear()+'-01-01';b=now.getFullYear()+'-12-31';}
+  let l=data.filter(e=>share(e,a,b)>0);
+  if(flt.dev!=='all')l=l.filter(e=>e.type===flt.dev);
+  l.sort((x,y)=>y.date.localeCompare(x.date)||y.id-x.id);
+  const t=sum(l,a,b);
+  $('histTot').textContent=l.length+' entrées · '+fmt(t.c)+' · '+t.k.toFixed(1)+' kWh · '+t.g.toFixed(1)+' kg';
+  $('histList').innerHTML=l.length?l.map(e=>{
+    const v=e.type==='poele'?e.kg+' kg':e.kwh+' kWh';
+    const tp=tempOf(e),bagTemp=e.bagPeriodStart&&e.bagPeriodEnd&&(e.temp===undefined||e.temp===null||String(e.temp).trim()==='')?bagTempSummary(e.bagPeriodStart,e.bagPeriodEnd,e.bagPauses||[]):null;
+    const d=e.jours>1?' ('+e.jours+' j)':'';
+    return '<div class="item"><div><span class="tag t-'+e.type+'">'+NAMES[e.type]+'</span>'+e.date+d+
+      '<small>'+v+' · '+fmt(cost(e))+(tp!==undefined?' · '+tp+' °C'+(bagTemp?bagTempLabel(bagTemp):''):'')+(e.type!=='poele'?' · '+(e.type==='froid'?'SEER ':'COP ')+copFor(e).toFixed(1):'')+(e.note?' · '+e.note:'')+'</small></div>'+
+      '<div><button class="ib" onclick="editEntry('+e.id+')">✎</button><button class="ib d" onclick="delEntry('+e.id+')">✕</button></div></div>';
+  }).join(''):'<small class="m">Aucune entrée sur cette période.</small>';
+}
+
+/* ---------- Réglages ---------- */
+function saveSet(){
+  const n=(id,d)=>{const v=parseFloat($(id).value);return isNaN(v)?d:v;};
+  set.pKwh=n('pKwh',set.pKwh);
+  set.pHc=n('pHc',0);
+  set.hcA=n('hcA',22);set.hcB=n('hcB',6);
+  set.pSac=n('pSac',set.pSac);
+  set.pKg=n('pKg',15)||15;
+  set.pKwhKg=n('pKwhKg',4.8);
+  set.cop=n('cop',3.6);set.seer=n('seer',3.4);
+  set.copAuto=$('copAuto').value==='1'?1:0;
+  set.budget=n('budget',0);
+  set.hopperKg=Math.max(1,n('hopperKg',15));set.stoveKw=Math.max(.5,n('stoveKw',6));set.stoveEff=Math.min(100,Math.max(1,n('stoveEff',90)));POELE_RDT=set.stoveEff/100;
+  set.co2Elec=Math.max(0,n('co2Elec',.06));set.co2Pellet=Math.max(0,n('co2Pellet',.03));set.savingDegree=Math.max(0,n('savingDegree',7));set.goalPct=Math.max(0,n('goalPct',10));set.backupInterval=Math.max(1,Math.floor(n('backupInterval',7)));set.backupCopy=$('backupCopy').checked?1:0;
+  set.cleanPetit=Math.max(1,Math.floor(n('cleanPetit',3)));
+  set.cleanGros=Math.max(1,Math.floor(n('cleanGros',30)));
+  set.burnLimit=Math.max(0,n('burnLimit',0));set.stockLimit=Math.max(0,n('stockLimit',3));set.stockDays=Math.max(0,n('stockDays',7));set.annualInterval=Math.max(1,Math.floor(n('annualInterval',365)));set.filterInterval=Math.max(1,Math.floor(n('filterInterval',15)));
+  themeMode=$('themeMode').value||'auto';localStorage.setItem('conso_theme',themeMode);applyTheme();
+  set.city=$('city').value.trim();
+  saveSetLS();
+  alert('Réglages enregistrés ✓');
+  render();
+  syncWeather();
+}
+
+function printAnnualReport(){const year=new Date().getFullYear(),a=year+'-01-01',b=year+'-12-31',entries=data.filter(e=>share(e,a,b)>0),total=sum(entries,a,b);const w=window.open('','_blank');if(!w)return alert('Autorise les fenêtres surgissantes pour imprimer le bilan.');const rows=entries.slice().sort((x,y)=>x.date.localeCompare(y.date)).map(e=>'<tr><td>'+escapeHtml(e.date)+'</td><td>'+escapeHtml(NAMES[e.type])+'</td><td>'+(e.kwh||'')+'</td><td>'+(e.kg||'')+'</td><td>'+fmt(cost(e))+'</td></tr>').join('');w.document.write('<!doctype html><html lang="fr"><meta charset="utf-8"><title>Bilan chauffage '+year+'</title><style>body{font:14px system-ui;margin:28px;color:#111}h1{color:#17465e}table{border-collapse:collapse;width:100%;margin-top:20px}td,th{border-bottom:1px solid #bbb;padding:7px;text-align:left}th{background:#e8f0f3}@media print{button{display:none}}</style><h1>Bilan chauffage / climatisation — '+year+'</h1><p>Total : <b>'+fmt(total.c)+'</b> · Clim : '+total.k.toFixed(1)+' kWh · Granulés : '+total.g.toFixed(1)+' kg · '+entries.length+' relevés</p><button onclick="print()">Imprimer / Enregistrer en PDF</button><table><thead><tr><th>Date</th><th>Appareil</th><th>kWh</th><th>kg</th><th>Coût</th></tr></thead><tbody>'+rows+'</tbody></table></html>');w.document.close();setTimeout(()=>w.print(),250);}
+/* ---------- Sauvegardes ---------- */
+function bundle(){return{v:7,data:data,set:set,stock:stock,wlog:wlog,prices:prices,clean:cleanings,maintenance:maintenance,incidents:incidents,bags:bagLog.map(b=>({...b,pauses:Array.isArray(b.pauses)?b.pauses:[]})),theme:themeMode};}
+function stamp(){
+  const d=new Date();
+  localStorage.setItem('conso_lastbk',d.toLocaleDateString('fr-FR')+' '+d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}));
+}
+function exportData(){
+  const t=JSON.stringify(bundle());
+  if(navigator.clipboard)navigator.clipboard.writeText(t).then(()=>{stamp();alert('Sauvegarde copiée ✓ Colle-la dans une note.');render();},()=>prompt('Copie ce texte :',t));
+  else prompt('Copie ce texte :',t);
+}
+function exportFile(kind){
+  let content,name,mime;
+  if(kind==='csv'){
+    const rows=['date;appareil;kwh;kg;jours;temp;cout;note'];
+    data.slice().sort((a,b)=>a.date.localeCompare(b.date)).forEach(e=>{
+      const tp=tempOf(e);
+      rows.push([e.date,NAMES[e.type],e.kwh||'',e.kg||'',e.jours||1,tp!==undefined?tp:'',cost(e).toFixed(2).replace('.',','),(e.note||'').replace(/;/g,',')].join(';'));
+    });
+    content='\ufeff'+rows.join('\n');name='conso.csv';mime='text/csv';
+  }else{content=JSON.stringify(bundle(),null,1);name='conso-sauvegarde.json';mime='application/json';}
+  const blob=new Blob([content],{type:mime}),url=URL.createObjectURL(blob);
+  const a=document.createElement('a');a.href=url;a.download=name;
+  document.body.appendChild(a);a.click();
+  setTimeout(()=>{URL.revokeObjectURL(url);a.remove();},1000);
+  if(kind==='json'){stamp();render();}
+}
+function applyImport(o){
+  if(!o||!Array.isArray(o.data))throw 0;
+  if(!confirm('Remplacer toutes les données actuelles par cette sauvegarde ?'))return;
+  data=o.data;
+  set=Object.assign({},DEF,o.set||{});
+  stock=o.stock||[];wlog=o.wlog||{};prices=o.prices||{};
+  cleanings=Array.isArray(o.clean)?o.clean:[];maintenance=Array.isArray(o.maintenance)?o.maintenance:[];incidents=Array.isArray(o.incidents)?o.incidents:[];bagLog=Array.isArray(o.bags)?o.bags.map(b=>({...b,pauses:Array.isArray(b.pauses)?b.pauses:[]})):[];themeMode=o.theme||'auto';localStorage.setItem('conso_theme',themeMode);
+  save();saveSetLS();saveStock();saveW();savePrices();saveCleanings();saveMaintenance();saveIncidents();saveBags();
+  alert('Import réussi ✓');location.reload();
+}
+function importData(){
+  const t=prompt('Colle ici ta sauvegarde :');if(!t)return;
+  try{applyImport(JSON.parse(t));}catch(e){alert('Texte invalide');}
+}
+function importFile(inp){
+  const f=inp.files[0];if(!f)return;
+  const r=new FileReader();
+  r.onload=()=>{try{applyImport(JSON.parse(r.result));}catch(e){alert('Fichier invalide');}inp.value='';};
+  r.readAsText(f);
+}
+function resetAll(){
+  if(!confirm('Tout effacer définitivement ?'))return;
+  if(!confirm('Vraiment sûr ? Pense à exporter avant.'))return;
+  ['conso_data','conso_set','conso_stock','conso_wlog','conso_prices','conso_clean','conso_maint','conso_incidents','conso_bags','conso_lastbk','conso_lastbk_ts'].forEach(k=>localStorage.removeItem(k));
+  location.reload();
+}
+
+
+/* ---------- Extensions fiabilité, analyse, poêle ---------- */
+function cloneBundle(){return JSON.parse(JSON.stringify(bundle()));}
+function takeUndo(){undoState=cloneBundle();$('undoDock').style.display='block';}
+function undoLast(){if(!undoState)return;const b=undoState;undoState=null;data=b.data||[];set=Object.assign({},DEF,b.set||{});stock=b.stock||[];wlog=b.wlog||{};prices=b.prices||{};cleanings=b.clean||[];maintenance=b.maintenance||[];incidents=b.incidents||[];bagLog=b.bags||[];themeMode=b.theme||'auto';POELE_RDT=(set.stoveEff||90)/100;save();saveSetLS();saveStock();saveW();savePrices();saveCleanings();saveMaintenance();saveIncidents();saveBags();$('undoDock').style.display='none';render();}
+function isHeatingSeason(d){const m=Number(d.slice(5,7));return m>=10||m<=4;}
+function setBucket(v,b){chartBucket=v;b.parentNode.querySelectorAll('button').forEach(x=>x.classList.remove('on'));b.classList.add('on');drawPeriodChart();}
+function addIncident(){const note=$('incidentNote').value.trim();if(!note)return alert('Ajoute une note pour décrire l’incident ou le réglage.');takeUndo();incidents.push({id:Date.now(),date:$('incidentDate').value||today(),type:$('incidentType').value,note});saveIncidents();$('incidentNote').value='';render();}
+function delIncident(id){if(!confirm('Supprimer cette note du journal ?'))return;takeUndo();incidents=incidents.filter(x=>String(x.id)!==String(id));saveIncidents();render();}
+function renderIncidents(){const labels={combustion:'Mauvaise combustion',tirage:'Réglage tirage',lot:'Lot granulés',autre:'Autre'};$('incidentHistory').innerHTML=incidents.slice().sort((a,b)=>b.date.localeCompare(a.date)||Number(b.id)-Number(a.id)).map(x=>'<div class="item"><div><b>'+escapeHtml(labels[x.type]||x.type)+'</b><small>'+escapeHtml(x.date)+' · '+escapeHtml(x.note)+'</small></div><button class="ib d" onclick="delIncident('+Number(x.id)+')">✕</button></div>').join('')||'<small class="m">Aucun incident ou réglage enregistré.</small>';}
+function renderPurchaseHistory(){ $('purchaseHistory').innerHTML=stock.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(x=>'<div class="item"><div>'+x.sacs+' sacs · '+escapeHtml(x.date)+'<small>'+(x.price?fmt(Number(x.price)):'prix non renseigné')+(x.supplier?' · '+escapeHtml(x.supplier):'')+'</small></div></div>').join('')||'<small class="m">Historique des achats affiché ici lorsqu’un prix ou fournisseur est renseigné.</small>'; }
+function bagDate(value){const d=new Date(value);return Number.isNaN(d.getTime())?null:d;}
+function sortedBags(){return bagLog.slice().sort((a,b)=>new Date(a.openedAt)-new Date(b.openedAt)||Number(a.id)-Number(b.id));}
+function bagActiveHours(b,end){return activeHoursBetween(b.openedAt,end,b.pauses||[]);}
+// Moyenne météo pondérée par les heures de chauffe de chaque journée; les jours en pause ne pèsent pas.
+function bagTempSummary(start,end,pauses){
+  const a=bagDate(start),b=bagDate(end);if(!a||!b||b<=a)return{mean:undefined,days:0,knownDays:0,activeHours:0,knownHours:0};
+  let weighted=0,knownHours=0,activeHours=0,days=0,knownDays=0;
+  for(let day=ymd(a);day<=ymd(b);day=addDays(day,1)){
+    const dayStart=new Date(day+'T00:00:00'),dayEnd=new Date(dayStart);dayEnd.setDate(dayEnd.getDate()+1);
+    const lo=new Date(Math.max(a.getTime(),dayStart.getTime())),hi=new Date(Math.min(b.getTime(),dayEnd.getTime()));
+    if(hi<=lo)continue;
+    const hours=activeHoursBetween(lo.toISOString(),hi.toISOString(),pauses);
+    if(!(hours>0))continue;
+    activeHours+=hours;days++;
+    const t=wlog[day];
+    if(t!==undefined&&Number.isFinite(Number(t))){weighted+=Number(t)*hours;knownHours+=hours;knownDays++;}
+  }
+  return{mean:knownHours?Math.round(weighted/knownHours*10)/10:undefined,days,knownDays,activeHours,knownHours};
+}
+function bagTempLabel(summary){return summary.mean===undefined?'':summary.knownDays<summary.days?' · météo partielle ('+summary.knownDays+'/'+summary.days+' jours actifs)':'';}
+function bagDurationText(hours){const days=Math.floor(hours/24),remHours=(hours-days*24);return (days?days+' j ':'')+remHours.toFixed(1).replace('.',',')+' h';}
+function pauseStatus(b,now){const open=(b.pauses||[]).find(p=>!p.end);return open?'En pause depuis '+new Date(open.start).toLocaleString('fr-FR'):'';}
+function previewBagPeriod(){
+  const dt=bagDate($('bagOpenedAt').value),bags=sortedBags(),prev=bags[bags.length-1];
+  if(!dt){$('bagPreview').textContent='Choisis une date et une heure valides.';return;}
+  if(!prev){$('bagPreview').textContent='Premier sac : il sera enregistré comme point de départ, sans relevé de consommation.';return;}
+  const hours=bagActiveHours(prev,dt);
+  $('bagPreview').textContent=hours>0?'Sac précédent : '+bagDurationText(hours)+' actives · environ '+(Number(prev.kg)/(hours/24)).toFixed(2)+' kg/j.':'La nouvelle ouverture doit être postérieure à la précédente et à une durée active positive.';
+}
+function overlapHours(a1,a2,b1,b2){const date=x=>typeof x==='number'?new Date(x):bagDate(x),a=date(a1),b=date(a2),c=date(b1),d=date(b2);return a&&b&&c&&d?Math.max(0,(Math.min(b,d)-Math.max(a,c))/3600000):0;}
+function addBag(){
+  const opened=bagDate($('bagOpenedAt').value),kg=Number($('bagKg').value),inputPrice=Number($('bagPrice').value);
+  if(!opened)return alert('Date et heure d’ouverture invalides.');if(!(kg>0))return alert('Poids du sac invalide.');
+  const bags=sortedBags(),prev=bags[bags.length-1];if(prev&&opened<=new Date(prev.openedAt))return alert('La date/heure doit être postérieure à l’ouverture précédente.');
+  const hours=prev?bagActiveHours(prev,opened):0;if(prev&&!(hours>0))return alert('La durée active du sac précédent doit être positive.');
+  takeUndo();let entryId=null,created=false,avgKgDay=null,bagCost=null,originalReading=null;
+  if(prev){
+    const startAt=new Date(prev.openedAt).toISOString(),endAt=opened.toISOString(),endDate=ymd(opened),days=hours/24;
+    const overlaps=data.filter(e=>e.type==='poele'&&!e.createdByBag&&!e.bagId&&e.date<=endDate&&overlapHours(startAt,endAt,e.bagPeriodStart||new Date(addDays(e.date,-Math.max(1,Number(e.jours)||1)+1)+'T00:00:00').toISOString(),e.bagPeriodEnd||new Date(new Date(e.date+'T00:00:00').getTime()+86400000).toISOString())>0);
+    let linked=null;
+    if(overlaps.length){const candidate=overlaps.sort((a,b)=>Number(b.id)-Number(a.id))[0];if(!confirm('Un relevé Poêle manuel couvre tout ou partie de cette période. Le lier au sac et remplacer sa quantité par le poids du sac ?\n\nOui : lier/remplacer · Annuler : ne pas clôturer le sac.'))return;linked=candidate;}
+    const year=new Date(prev.openedAt).getFullYear(),p=priceFor(year),bagUnit=bagPricePerBag(prev),pricePerKg=bagUnit>0&&Number(prev.kg)>0?bagUnit/Number(prev.kg):Number(p.pSac)>0&&Number(set.pKg)>0?Number(p.pSac)/Number(set.pKg):null;
+    if(linked){entryId=linked.id;originalReading={...linked};Object.assign(linked,{date:endDate,kg:Number(prev.kg),jours:days,bagId:null,createdByBag:false,bagPeriodStart:startAt,bagPeriodEnd:endAt,bagActiveHours:hours,bagPauses:(prev.pauses||[]).map(x=>({...x,end:x.end||endAt})),note:(linked.note?linked.note+' · ':'')+'Lié au sac du '+new Date(prev.openedAt).toLocaleString('fr-FR')+' → '+opened.toLocaleString('fr-FR')});}
+    else{entryId=Date.now();while(data.some(e=>String(e.id)===String(entryId))||bags.some(b=>String(b.id)===String(entryId)))entryId++;created=true;data.push({id:entryId,type:'poele',date:endDate,kg:Number(prev.kg),jours:days,bagId:entryId,createdByBag:true,bagPeriodStart:startAt,bagPeriodEnd:endAt,bagActiveHours:hours,bagPauses:(prev.pauses||[]).map(x=>({...x,end:x.end||endAt})),note:'Sac ouvert le '+new Date(prev.openedAt).toLocaleString('fr-FR')+' → '+opened.toLocaleString('fr-FR')+' · durée active '+bagDurationText(hours)});}
+    avgKgDay=Number(prev.kg)/days;bagCost=pricePerKg===null?null:Number(prev.kg)*pricePerKg;prev.isOpen=false;prev.closedAt=endAt;(prev.pauses||[]).forEach(p=>{if(!p.end)p.end=endAt;});prev.durationHours=hours;prev.periodDays=days;prev.kgPerDay=avgKgDay;prev.cost=bagCost;prev.previousOpenedAt=prev.openedAt;prev.previousEntryId=entryId;prev.previousKg=Number(prev.kg);prev.readingCreatedByBag=created;prev.previousReadingOriginal=originalReading;
+    save();
+  }
+  let id=Date.now();while(bags.some(b=>String(b.id)===String(id))||data.some(e=>String(e.id)===String(id)))id++;
+  if(prev){prev.isOpen=false;prev.closedAt=opened.toISOString();prev.durationHours=hours;prev.periodDays=hours/24;prev.kgPerDay=avgKgDay;prev.cost=bagCost;prev.previousEntryId=entryId;prev.readingCreatedByBag=created;prev.previousReadingOriginal=originalReading;prev.previousKg=Number(prev.kg);prev.previousOpenedAt=prev.openedAt;(prev.pauses||[]).forEach(p=>{if(!p.end)p.end=opened.toISOString();});}bagLog.push({id,openedAt:opened.toISOString(),kg,pricePerBag:inputPrice>0?inputPrice:null,isOpen:true,previousEntryId:null,previousOpenedAt:null,previousKg:null,durationHours:null,periodDays:null,kgPerDay:null,cost:null,pauses:[]});
+  saveBags();$('bagOpenedAt').value=toLocalInputValue(new Date());$('bagKg').value=Number(set.pKg)>0?set.pKg:15;$('bagPrice').value='';render();alert(prev?'Sac enregistré ✓ · sac précédent : '+bagDurationText(hours)+' ('+avgKgDay.toFixed(2)+' kg/j).':'Premier sac enregistré comme point de départ ✓');
+}
+function toggleBagPause(){const b=sortedBags().slice(-1)[0];if(!b||b.isOpen===false)return;takeUndo();if(!Array.isArray(b.pauses))b.pauses=[];const open=b.pauses.find(p=>!p.end);if(open)open.end=new Date().toISOString();else b.pauses.push({start:new Date().toISOString(),end:null});saveBags();render();}
+function deleteLastBag(){
+  const bags=sortedBags();if(!bags.length)return;const last=bags[bags.length-1];
+  const prev=bags.length>1?bags[bags.length-2]:null;
+  const linked=prev&&prev.previousEntryId!=null?data.find(e=>String(e.id)===String(prev.previousEntryId)):null;const desc='Annuler le sac ouvert le '+new Date(last.openedAt).toLocaleString('fr-FR')+' ('+Number(last.kg).toFixed(1)+' kg)'+(prev?' ; restaurer le sac précédent ouvert le '+new Date(prev.openedAt).toLocaleString('fr-FR')+' à l’état en cours':'')+(linked?' ; '+(prev.readingCreatedByBag?'supprimer le relevé automatique lié de '+linked.date:'conserver/restaurer le relevé manuel du '+linked.date):'')+'. Continuer ?';if(!confirm(desc))return;
+  takeUndo();bagLog=bagLog.filter(b=>String(b.id)!==String(last.id));
+  const closedMeta=prev?{entryId:prev.previousEntryId,createdByBag:prev.readingCreatedByBag,original:prev.previousReadingOriginal}:null;if(prev){prev.isOpen=true;prev.closedAt=null;prev.durationHours=null;prev.periodDays=null;prev.kgPerDay=null;prev.cost=null;prev.previousEntryId=null;prev.readingCreatedByBag=null;prev.previousReadingOriginal=null;const openPause=(prev.pauses||[]).find(p=>!p.end);if(openPause)openPause.end=null;}
+  if(closedMeta&&closedMeta.entryId!==null&&closedMeta.entryId!==undefined){const ix=data.findIndex(e=>String(e.id)===String(closedMeta.entryId)),reading=ix>=0?data[ix]:null;if(reading){if(closedMeta.original)data[ix]=closedMeta.original;else if(closedMeta.createdByBag===true&&reading.createdByBag===true)data=data.filter(e=>String(e.id)!==String(reading.id));else{delete reading.bagId;delete reading.bagPeriodStart;delete reading.bagPeriodEnd;delete reading.bagActiveHours;delete reading.bagPauses;}}}
+  save();saveBags();render();
+}
+function renderBags(){
+  const list=sortedBags(),last=list[list.length-1],now=new Date();
+  const ended=list.filter(b=>b.durationHours!==null&&b.durationHours!==undefined);
+  const mean=ended.length?{duration:ended.reduce((a,b)=>a+Number(b.durationHours),0)/ended.length,rate:ended.reduce((a,b)=>a+Number(b.kgPerDay||0),0)/ended.length,costs:ended.filter(b=>b.cost!==null&&b.cost!==undefined)}:null;
+  const bagTemps=ended.map(b=>bagTempSummary(b.openedAt,b.closedAt,b.pauses||[])).filter(t=>t.mean!==undefined);
+  const meanTemp=bagTemps.length?bagTemps.reduce((a,t)=>a+t.mean,0)/bagTemps.length:undefined;const meanCost=mean&&mean.costs.length?mean.costs.reduce((a,b)=>a+Number(b.cost),0)/mean.costs.length:null;
+  let summary=mean?'<div class="item"><div><b>Moyenne par sac ('+ended.length+')</b><small>Durée moyenne '+bagDurationText(mean.duration)+' · '+mean.rate.toFixed(2)+' kg/j moyen · coût moyen '+(meanCost!==null?fmt(meanCost):'indisponible')+(meanTemp!==undefined?' · température moyenne '+meanTemp.toFixed(1)+' °C ('+bagTemps.length+' sacs)':'')+'</small></div></div>':'';
+  $('bagHistory').innerHTML='<h3 style="margin:12px 0 4px">Historique des sacs</h3>'+summary+(list.length?list.slice().reverse().map((b,i)=>{
+    const dt=new Date(b.openedAt),date=Number.isNaN(dt.getTime())?escapeHtml(b.openedAt):escapeHtml(dt.toLocaleString('fr-FR'));
+    const ended=b.isOpen===false&&b.closedAt,active=ended?Number(b.durationHours):bagActiveHours(b,now);
+    const periodLabel=ended?escapeHtml(new Date(b.openedAt).toLocaleString('fr-FR'))+' → '+escapeHtml(new Date(b.closedAt||b.openedAt).toLocaleString('fr-FR')):date;
+    const displayKg=Number(b.kg),tempSummary=bagTempSummary(b.openedAt,b.closedAt||now,b.pauses||[]);
+    const tempText=tempSummary.mean!==undefined?' · température moyenne '+tempSummary.mean.toFixed(1)+' °C'+bagTempLabel(tempSummary):'';
+    const status=(pauseStatus(b,now)||'Sac en cours')+' · durée active '+bagDurationText(active);
+    const details=ended?'Durée active : '+bagDurationText(active)+' · '+Number(b.kgPerDay||0).toFixed(2)+' kg/j'+(b.cost!==null&&b.cost!==undefined?' · sac ≈ '+fmt(Number(b.cost)):'')+tempText+(b.readingCreatedByBag===false?' · relevé manuel lié':'')+(mean&&mean.duration>0?' · écart durée '+(active-mean.duration>=0?'+':'')+((active-mean.duration)/3600).toFixed(1)+' h vs moyenne':'')+(bagTempSummary(b.openedAt,b.closedAt||now,b.pauses||[]).mean!==undefined?' · rendement/temp. '+(Number(b.kg)/(Math.max(1,active))).toFixed(2)+' kg/h à '+bagTempSummary(b.openedAt,b.closedAt||now,b.pauses||[]).mean.toFixed(1)+' °C':'') :status+tempText;
+    const controls=b.isOpen!==false&&String(b.id)===String(last.id)?'<div class="row"><button class="sec" onclick="toggleBagPause()">'+(pauseStatus(b,now)?'Reprendre (je chauffe à nouveau)':'Suspendre (je ne chauffe plus)')+'</button><button class="ib d" aria-label="Annuler le dernier sac ajouté" onclick="deleteLastBag()">✕</button></div>':(i===0?'<button class="ib d" aria-label="Annuler le dernier sac ajouté" onclick="deleteLastBag()">✕</button>':'');
+    return '<div class="item"><div><b>'+periodLabel+' · '+displayKg.toFixed(1)+' kg</b><small>'+details+'</small></div>'+controls+'</div>';
+  }).join(''):'<small class="m">Aucun sac enregistré. Le premier sert de point de départ.</small>');
+  if($('bagPreview'))previewBagPeriod();
+}
+
+function breakEvenTemp(){const cur=priceFor(new Date().getFullYear()),elec=Number(cur.pKwh)||0,wood=(Number(cur.pSac)||0)/(Math.max(1,Number(set.pKg)||15)*Math.max(.01,set.pKwhKg*POELE_RDT));let last=null;for(let t=-15;t<=20;t+=.25){const diff=elec/Math.max(.1,interp(COP_HEAT,t))-wood;if(last&&diff*last.diff<=0)return t;last={t,diff};}return null;}
+let adviceCache={at:0,html:''};async function renderAdvice(){const el=$('adviceBox');if(Date.now()-adviceCache.at<3600000&&adviceCache.html){el.innerHTML=adviceCache.html;return;}const eq=breakEvenTemp();let temps=[];try{const pos=await getPos();const u='https://api.open-meteo.com/v1/forecast?latitude='+pos.lat+'&longitude='+pos.lon+'&daily=temperature_2m_mean&forecast_days=7&timezone=auto';const j=await weatherJson(u);temps=(j.daily?.temperature_2m_mean||[]).slice(0,5).filter(Number.isFinite);window._pelletForecastTemps=temps;}catch(e){}const t=temps.length?temps.reduce((a,b)=>a+b,0)/temps.length:(wlog[today()]??null);if(t===null){el.innerHTML='<small class="m">Météo indisponible. Vérifie la ville/GPS dans Réglages ; comparaison indicative indisponible.</small>';adviceCache={at:Date.now()-3300000,html:el.innerHTML};return;}const cop=interp(COP_HEAT,t),elec=Number(set.pKwh)/cop,pellet=Number(set.pSac)/(Math.max(1,Number(set.pKg)||15)*set.pKwhKg*POELE_RDT),choice=elec<=pellet?'Clim en chauffage':'Poêle à granulés';el.innerHTML='<div class="big">'+choice+'</div><div>Température moyenne '+t.toFixed(1)+' °C'+(temps.length?' · moyenne prévisionnelle 5 jours':' · dernier relevé météo')+'</div><small class="m">Clim : '+elec.toFixed(3)+' €/kWh utile (COP estimé '+cop.toFixed(2)+') · poêle : '+pellet.toFixed(3)+' €/kWh utile · tarifs de base actuels. Pas de prise en compte des heures creuses.</small><small class="m">Point d’équilibre estimé : '+(eq===null?'non trouvé sur −15 à +20 °C':eq.toFixed(1)+' °C extérieur')+'.</small>';adviceCache={at:Date.now(),html:el.innerHTML};}
+function renderEnhancements(){renderIncidents();renderPurchaseHistory();const used=data.filter(e=>e.type==='poele');let rate=0;if(used.length){const kg=used.reduce((s,e)=>s+Number(e.kg||0),0),hours=used.reduce((s,e)=>s+(e.bagPeriodStart?bagEntryHours(e):Math.max(1,Number(e.jours)||1)*24),0);rate=kg/hours;}if(!(rate>0))rate=(Number(set.stoveKw)||6)/(Number(set.pKwhKg||4.8)*POELE_RDT);const autonomy=(Number(set.hopperKg)||15)/rate;
+ const seasonStartYear=seasonStart(new Date()),a=seasonStartYear+'-07-01',b=(seasonStartYear+1)+'-06-30',prevA=(seasonStartYear-1)+'-07-01',prevB=seasonStartYear+'-06-30';const current=sum(data,a,today()).c,prev=sum(data,prevA,addDays(prevA,Math.max(0,dateDiff(a,today())))).c,pct=prev?(prev-current)/prev*100:null;let flags=JSON.parse(localStorage.getItem('conso_alertdays')||'[]');flags=flags.filter(d=>d>=a&&d<=today());const savings=current*(Number(set.savingDegree)||7)/100;
+ $('goalsBox').innerHTML='<div class="item"><div>Autonomie théorique réservoir ('+(Number(set.hopperKg)||15)+' kg)<small>Conso moyenne observée/nominale : '+rate.toFixed(2)+' kg/h</small></div><b>'+autonomy.toFixed(1)+' h</b></div><div class="item"><div>CO₂ saison en cours<small>Électricité '+(Number(set.co2Elec??.06))+' kg/kWh · granulés '+(Number(set.co2Pellet??.03))+' kg/kWh PCI</small></div><b>'+((sum(data,a,today()).k*(Number(set.co2Elec??.06)))+(sum(data,a,today()).g*(Number(set.pKwhKg)||4.8)*(Number(set.co2Pellet??.03)))).toFixed(1)+' kg</b></div><div class="hint">-1 °C sur la consigne : économie saison estimée ≈ '+fmt(savings)+' (hypothèse '+(Number(set.savingDegree)||7)+' %/°C; estimation simplifiée, affichée à titre indicatif).</div><div class="hint">Objectif −'+(set.goalPct||10)+' % vs saison précédente : '+(pct===null?'base comparative indisponible':(pct>=Number(set.goalPct||10)?'🎖️ Objectif atteint ('+pct.toFixed(1)+' % de baisse)':(pct<0?'dépense en hausse de '+Math.abs(pct).toFixed(1)+' %':'baisse actuelle '+pct.toFixed(1)+' %')))+' · '+'🏅 '+Math.max(0,dateDiff(a,today())+1-flags.length)+' jours sans alerte de saisie cette saison'+'.</div>';
+ renderAdvice();refreshForecastStock(); }
+function backupReminder(){const ts=Number(localStorage.getItem('conso_lastbk_ts')||0),days=Math.floor((Date.now()-ts)/86400000);if(!ts||Date.now()-ts>7*86400000){$('backupBanner').innerHTML='<div class="card warn">🛡️ Sauvegarde conseillée : '+(ts?days+' jours':'aucun export enregistré')+' depuis le dernier export. <button class="sec" onclick="backupNow()">Télécharger maintenant</button></div>';}}
+function backupNow(){exportFile('json');}
+const _stamp=stamp;stamp=function(){_stamp();localStorage.setItem('conso_lastbk_ts',String(Date.now()));};
+const _exportFile=exportFile; // conserve signature et assure estampillage pour fichier JSON
+
+/* ---------- Confort et analyses additionnelles ---------- */
+function bagPricePerBag(b){if(Number(b.pricePerBag)>0)return Number(b.pricePerBag);const purchase=stock.filter(x=>Number(x.sacs)>0&&Number(x.price)>0&&x.date<=String(b.openedAt).slice(0,10)).sort((a,c)=>c.date.localeCompare(a.date))[0];if(purchase)return Number(purchase.price)/Number(purchase.sacs);return Number(priceFor(new Date(b.openedAt).getFullYear()).pSac)||Number(set.pSac)||0;}
+function meanBagActiveHours(){const ended=sortedBags().filter(b=>Number(b.durationHours)>0);return ended.length?ended.reduce((a,b)=>a+Number(b.durationHours),0)/ended.length:0;}
+function degDays(t){return Math.max(0,18-Number(t));}
+function bagMetrics(){return sortedBags().filter(b=>b.closedAt&&Number(b.durationHours)>0).map(b=>{const t=bagTempSummary(b.openedAt,b.closedAt,b.pauses||[]);return{bag:b,h:Number(b.durationHours),temp:t.mean,kg:Number(b.kg),cost:Number(b.cost)||bagPricePerBag(b)};});}
+function linearFit(points){if(points.length<2)return null;const mx=points.reduce((a,p)=>a+p.x,0)/points.length,my=points.reduce((a,p)=>a+p.y,0)/points.length,den=points.reduce((a,p)=>a+(p.x-mx)**2,0);if(!den)return null;const slope=points.reduce((a,p)=>a+(p.x-mx)*(p.y-my),0)/den;return{ slope,intercept:my-slope*mx,mean:my,sd:Math.sqrt(points.reduce((a,p)=>a+(p.y-my)**2,0)/points.length)};}
+function drawExtraAnalysis(){const bags=bagMetrics(),withTemp=bags.filter(x=>x.temp!==undefined);const sources=[];data.filter(e=>e.type==='chaud'||e.type==='froid').forEach(e=>{const t=tempOf(e),p=priceFor(yearOf(e));if(t!==undefined){const useful=Number(e.kwh)*copFor(e),c=cost(e);if(useful>0)sources.push({t,c:c/useful,type:e.type});}});bags.forEach(x=>{if(x.temp!==undefined){const useful=x.kg*(Number(set.pKwhKg)||4.8)*POELE_RDT;if(useful>0)sources.push({t:x.temp,c:x.cost/useful,type:'poele'});}});
+ const groups={};sources.forEach(x=>{const k=Math.floor(x.t/5)*5;if(!groups[k])groups[k]={};groups[k][x.type]=(groups[k][x.type]||[]).concat(x.c);});const rows=Object.keys(groups).sort((a,b)=>a-b);$('sourceCostChart').innerHTML=rows.length?'<small class="m">€/kWh utile par tranches de 5 °C (données observées, tarifs et COP/SEER configurés).</small>'+rows.map(k=>'<div class="item"><span>'+k+' à '+(Number(k)+5)+' °C</span><span>'+['chaud','froid','poele'].map(t=>groups[k][t]?({chaud:'chauffage clim',froid:'clim froid',poele:'poêle'}[t]+' '+(groups[k][t].reduce((a,b)=>a+b,0)/groups[k][t].length).toFixed(3)+' € · '):'').join('')+'</span></div>').join(''):'<small class="m">Température/COP manquants : renseigne la météo et le COP/SEER dans Réglages pour comparer les sources.</small>';
+ const pts=withTemp.map(x=>({x:degDays(x.temp),y:x.kg/Math.max(.01,x.h/24),temp:x.temp})),fit=linearFit(pts);if(pts.length<3){$('energySignature').innerHTML='<small class="m">Au moins 3 sacs clôturés avec météo sont requis. Les degrés-jours utilisent une base indicative de 18 °C.</small>';}
+ else{const maxX=Math.max(...pts.map(p=>p.x),1),maxY=Math.max(...pts.map(p=>p.y),.1),out=pts.filter(p=>fit.sd>0&&Math.abs(p.y-(fit.intercept+fit.slope*p.x))>2*fit.sd);const circles=pts.map(p=>'<circle cx="'+(36+p.x/maxX*400)+'" cy="'+(150-p.y/maxY*125)+'" r="5" fill="'+(out.includes(p)?'#e45d43':'#bd7b32')+'"><title>'+p.x.toFixed(1)+' DJ, '+p.y.toFixed(2)+' kg/j</title></circle>').join('');const y1=fit.intercept,y2=fit.intercept+fit.slope*maxX;const line='M36 '+(150-Math.max(0,y1)/maxY*125)+' L436 '+(150-Math.max(0,y2)/maxY*125);$('energySignature').innerHTML='<svg viewBox="0 0 460 185" role="img" aria-label="Nuage de points de consommation en fonction des degrés-jours"><path d="M36 12 V150 H440" fill="none" stroke="currentColor" opacity=".35"/><path d="'+line+'" stroke="#4db8aa" stroke-width="2"/><g>'+circles+'</g><text x="160" y="178" fill="currentColor">degrés-jours (18 °C − météo)</text><text transform="translate(12 120) rotate(-90)" fill="currentColor">kg/jour actifs</text></svg><small class="m">Régression : '+fit.slope.toFixed(3)+' kg/j par degré-jour · '+out.length+' point(s) atypique(s) &gt; 2 écarts-types (rouge).</small>';}
+ const curYear=new Date().getFullYear(),from=curYear+'-01-01',to=today(),prevA=(curYear-1)+'-01-01',prevB=(curYear-1)+'-'+to.slice(5),cur=data.filter(e=>e.date>=from&&e.date<=to),old=data.filter(e=>e.date>=prevA&&e.date<=prevB);const costCur=sum(cur,from,to).c,costOld=sum(old,prevA,prevB).c;function dd(list,a,b){let total=0,days=0;list.forEach(e=>{const f=share(e,a,b);if(!f)return;const n=Math.max(1,Number(e.jours)||1),t=tempOf(e);if(t!==undefined){total+=degDays(t)*n*f;days+=n*f;}});return days?total:0;}const d0=dd(cur,from,to),d1=dd(old,prevA,prevB),normalized=d0>0&&d1>0?costOld*d0/d1:null;$('weatherCompare').innerHTML=old.length?'<div class="item"><span>Depuis le 1er janvier · réel</span><b>'+fmt(costCur)+'</b></div><div class="item"><span>Même période année passée · réel</span><b>'+fmt(costOld)+'</b></div><div class="item"><span>Année passée corrigée des degrés-jours</span><b>'+(normalized===null?'indisponible':fmt(normalized))+'</b></div><small class="m">Correction simplifiée coût passé × DJ actuels / DJ passés (base 18 °C); météo manquante ou DJ nuls désactivent le calcul.</small>':'<small class="m">Pas de données sur la même période de l’année précédente.</small>';
+}
+async function refreshForecastStock(){try{const temps=window._pelletForecastTemps||[];if(!temps.length)throw 0;const base=meanBagActiveHours()>0?bagMetrics().reduce((a,x)=>a+x.kg,0)/Math.max(1,bagMetrics().reduce((a,x)=>a+x.h/24,0)):(Number(set.stoveKw)||6)/(Number(set.pKwhKg)||4.8)/POELE_RDT;const avgDD=temps.reduce((a,t)=>a+degDays(t),0)/Math.max(1,temps.length),rate=base*avgDD/Math.max(1,degDays(Number(wlog[today()])));if(rate>0)$('stockTxt').textContent='Prévision météo 5 j : ≈ '+(Number($('stock').textContent)||0)+' sacs; autonomie ≈ '+(parseFloat($('stock').textContent)||0)*Number(set.pKg)/(rate*24)+' j · degré-jours.';}catch(e){$('stockTxt').textContent+=' · Estimation de rupture basée sur le rythme actif récent (météo à 5 j indisponible).';}}
+function updateComfortAlerts(){const box=$('alertBox'),alerts=[];const text=$('stockAlert')?.textContent||'';if(text.includes('Stock bas'))alerts.push(text);const recent=data.filter(e=>e.type==='poele'&&e.date>=addDays(today(),-7)),kg=recent.reduce((a,e)=>a+Number(e.kg||0),0);const rate=bagMetrics().length?bagMetrics().reduce((a,x)=>a+x.kg/Math.max(.01,x.h/24),0)/bagMetrics().length:0;if(rate>0&&kg>rate*7*1.8)alerts.push('Consommation inhabituelle : '+kg.toFixed(1)+' kg cette semaine.');if(alerts.length&&'Notification'in window&&Notification.permission==='granted'){const key=alerts.join('|')+'|'+today();if(localStorage.getItem('conso_comfort_notice')!==key){new Notification('Suivi Conso · alerte',{body:alerts.join(' ')});localStorage.setItem('conso_comfort_notice',key);}}}
+const _renderOriginal=render;render=function(){_renderOriginal();const temp=wlog[today()];$('summaryWidget').innerHTML='<div class="row"><div><small class="m">Stock estimé</small><b>'+$('stock').textContent+'</b></div><div><small class="m">Coût du mois</small><b>'+$('mCost').textContent+'</b></div><div><small class="m">Température aujourd’hui</small><b>'+(temp===undefined?'—':Number(temp).toFixed(1)+' °C')+'</b></div></div>';drawExtraAnalysis();updateComfortAlerts();};
+const _requestNotifications=requestNotifications;requestNotifications=function(){_requestNotifications();};
+
+/* ---------- Démarrage ---------- */
+$('date').value=today();$('incidentDate').value=today();$('bagOpenedAt').value=toLocalInputValue(new Date());$('bagKg').value=Number(set.pKg)>0?set.pKg:15;
+$('cleanDate').value=today();$('filterDate').value=today();$('maintDate').value=today();
+typeChange();
+render();
+setTimeout(()=>{syncWeather();runReminders();backupReminder();const q=new URLSearchParams(location.search).get('action');if(q==='add'||q==='saisie'){const b=document.querySelector('nav button:nth-child(2)');show('add',b);}},0);
+</script>
+<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"8607d2a720d14b038279025b2b5a82e5","spa":2}' crossorigin="anonymous"></script>
+</body>
+</html>
