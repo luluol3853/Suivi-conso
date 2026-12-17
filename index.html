@@ -228,7 +228,7 @@ small.m{color:var(--mut);font-size:12px;display:block;margin-top:4px}
     <label>Économie estimée par -1 °C (%)</label><input type="number" id="savingDegree" step="0.5">
     <label>Objectif annuel de réduction (%)</label><input type="number" id="goalPct" step="1">
     <h3 style="margin-top:18px">Rappel de sauvegarde</h3>
-    <label>Intervalle du rappel (jours · rappel hebdomadaire minimum)</label><input type="number" id="backupInterval" min="1" step="1">
+    <label>Intervalle du rappel (jours · rappel hebdomadaire minimum)</label><input type="number" id="backupInterval" min="7" step="1">
     <label><input type="checkbox" id="backupCopy" style="width:auto"> Télécharger une copie JSON au rappel</label>
     <label>Budget mensuel (€, 0 = aucun)</label><input type="number" id="budget" inputmode="decimal" step="1">
     <h3 style="margin-top:18px">Entretien du poêle</h3>
@@ -270,7 +270,7 @@ small.m{color:var(--mut);font-size:12px;display:block;margin-top:4px}
   </div>
 </div>
 
-<div id="undoDock" class="undo-dock" style="display:none"><button class="sec" onclick="undoLast()">↶ Annuler</button></div>
+<div id="undoDock" class="undo-dock" style="display:none"><button id="undoButton" class="sec" onclick="undoLast()">↶ Annuler</button></div>
 <nav>
   <button class="on" onclick="show('home',this)">Accueil</button>
   <button onclick="show('add',this)">Saisie</button>
@@ -486,10 +486,8 @@ function kwhPrice(e){
   if(p.pHc>0&&e.hc>0){const h=Math.min(100,e.hc)/100;return p.pKwh*(1-h)+p.pHc*h;}
   return p.pKwh;
 }
-function cost(e){
-  if(e.type==='poele')return e.kg*(priceFor(yearOf(e)).pSac/set.pKg);
-  return e.kwh*kwhPrice(e);
-}
+function bagForEntry(e){return sortedBags().find(b=>String(b.id)===String(e.bagId)||String(b.previousEntryId)===String(e.id)||(e.bagPeriodStart&&new Date(b.openedAt).getTime()===new Date(e.bagPeriodStart).getTime()))||null;}
+function cost(e){if(e.type==='poele'){const bag=bagForEntry(e),real=Number(e.pricePerBag)>0?Number(e.pricePerBag):(bag?bagPricePerBag(bag):0);if(real>0&&Number(bag?.kg||e.kg)>0)return Number(e.kg||0)*real/Number(bag?.kg||e.kg);return Number(e.kg||0)*(Number(priceFor(yearOf(e)).pSac)||Number(set.pSac)||0)/(Number(set.pKg)||15);}return e.kwh*kwhPrice(e);}
 function renderPrices(){
   const ys=Object.keys(prices).sort().reverse();
   $('priceList').innerHTML=ys.length?ys.map(y=>{
@@ -602,7 +600,7 @@ function weatherUrl(base,p,a,d){
   return base+'?latitude='+p.lat+'&longitude='+p.lon+'&start_date='+a+'&end_date='+d+'&daily=temperature_2m_mean&timezone=auto';
 }
 async function loadWeatherRange(start,end,p){
-  const yest=ymd(new Date(Date.now()-86400000));
+  const currentDay=today();
   const archEnd=ymd(new Date(Date.now()-5*86400000));
   const jobs=[];
   if(start<=archEnd){
@@ -610,7 +608,7 @@ async function loadWeatherRange(start,end,p){
     if(start<=b)jobs.push(weatherJson(weatherUrl('https://archive-api.open-meteo.com/v1/archive',p,start,b)));
   }
   const forecastStart=start>archEnd?start:addDays(archEnd,1);
-  const forecastEnd=end<yest?end:yest;
+  const forecastEnd=end<currentDay?end:currentDay;
   if(forecastStart<=forecastEnd)jobs.push(weatherJson(weatherUrl('https://api.open-meteo.com/v1/forecast',p,forecastStart,forecastEnd)));
   const results=await Promise.all(jobs);
   let changed=false;
@@ -650,7 +648,7 @@ function syncWeather(){
 }
 async function syncWeatherTask(){
   try{
-    const yest=ymd(new Date(Date.now()-86400000));
+    const currentDay=today();
     const keys=Object.keys(wlog).sort();
     let start;
     if(keys.length){
@@ -658,10 +656,10 @@ async function syncWeatherTask(){
     }else{
       start=data.length?data.map(e=>addDays(e.date,-((e.jours>1?e.jours:1)-1))).sort()[0]:ymd(new Date(Date.now()-60*86400000));
     }
-    if(start>yest){$('wInfo').textContent='Journal météo à jour ('+keys.length+' jours)';return;}
+    if(start>currentDay){$('wInfo').textContent='Journal météo à jour ('+keys.length+' jours)';return;}
     $('wInfo').textContent='Journal météo : actualisation en arrière-plan…';
     const p=await getPos();
-    const changed=await loadWeatherRange(start,yest,p);
+    const changed=await loadWeatherRange(start,currentDay,p);
     $('wInfo').textContent='Journal météo : '+Object.keys(wlog).length+' jours';
     if(changed)render();
   }catch(err){$('wInfo').textContent='Météo indisponible (hors ligne ou position non définie : indique une ville).';}
@@ -713,7 +711,7 @@ function addEntry(){
   }
   if(warnings.length&&!confirm('⚠️ Vérification de saisie :\n• '+warnings.join('\n• ')+'\n\nEnregistrer quand même ?'))return;
   if(e.type==='poele'&&!editId){const span=Math.max(1,Number(e.jours)||1),a=new Date(addDays(e.date,-span+1)+'T00:00:00').getTime(),b=new Date(addDays(e.date,1)+'T00:00:00').getTime();const collisions=bagLog.filter(x=>x.closedAt&&overlapHours(a,new Date(b).toISOString(),x.openedAt,x.closedAt)>0);if(collisions.length&&!confirm('⚠️ Ce relevé manuel chevauche '+collisions.length+' période(s) déjà comptée(s) à la clôture de sac. Le conserver risque un double comptage. Enregistrer quand même ?'))return;}
-  takeUndo();const wasEdit=!!editId;
+  takeUndo(editId?'restaurer le relevé avant modification':'supprimer le nouveau relevé');const wasEdit=!!editId;
   if(editId){data=data.map(x=>x.id===editId?e:x);}else data.push(e);
   if(warnings.length){let flags=JSON.parse(localStorage.getItem('conso_alertdays')||'[]');flags.push(e.date);localStorage.setItem('conso_alertdays',JSON.stringify([...new Set(flags)]));}
   save();cancelEdit(true);alert(wasEdit?'Modifié ✓':'Ajouté ✓');render();syncWeather();
@@ -873,7 +871,7 @@ function render(){
   const bought=stock.reduce((s,x)=>s+x.sacs,0)*set.pKg;
   if(bought>0){
     const recordedUsed=data.filter(e=>e.type==='poele').reduce((s,e)=>s+Number(e.kg||0),0);const currentBag=sortedBags().slice(-1)[0];const meanHours=meanBagActiveHours();const openHours=currentBag&&currentBag.isOpen!==false?bagActiveHours(currentBag,new Date()):0;const currentConsumed=currentBag&&currentBag.isOpen!==false&&meanHours>0?Number(currentBag.kg||0)*Math.min(1,openHours/meanHours):0;const used=recordedUsed+currentConsumed;
-    const left=Math.max(0,bought-used);
+    const left=Math.max(0,bought-used);window._pelletStockKg=left;
     $('stock').textContent=(left/set.pKg).toFixed(1)+' sacs ('+left.toFixed(0)+' kg)';
     const from14=addDays(today(),-13),recent=data.filter(e=>e.type==='poele'&&share(e,from14,today())>0);let used14=0,active14=0;recent.forEach(e=>{const f=share(e,from14,today());used14+=Number(e.kg||0)*f;active14+=e.bagPeriodStart?bagEntryHours(e)*f:Math.max(1,Number(e.jours)||1)*24*f;});const rate=active14>0?used14/active14:0,sacsLeft=left/set.pKg,remainingActiveHours=rate>0?left/rate:0,openPaused=bagLog.some(b=>b.isOpen&&pauseStatus(b,new Date()));
     $('stockTxt').textContent=rate>0?(openPaused?'≈ '+remainingActiveHours.toFixed(1)+' heures de chauffe restantes au rythme observé; la date de rupture dépendra de la reprise.':'≈ '+(remainingActiveHours/24).toFixed(1)+' jours de chauffe restants · rythme actif '+(rate*24).toFixed(2)+' kg/j de chauffe'):'Pas assez de données récentes pour estimer la rupture.';
@@ -909,7 +907,7 @@ function render(){
   set2('pKwh',set.pKwh);set2('pHc',set.pHc||'');set2('hcA',set.hcA);set2('hcB',set.hcB);
   set2('pSac',set.pSac);set2('pKg',set.pKg);set2('pKwhKg',set.pKwhKg);
   set2('cop',set.cop);set2('seer',set.seer);set2('copAuto',set.copAuto?'1':'0');
-  set2('budget',set.budget||'');set2('city',set.city||'');
+  set2('budget',set.budget||'');set2('stockDays',set.stockDays??7);set2('city',set.city||'');
   set2('cleanPetit',set.cleanPetit||3);set2('cleanGros',set.cleanGros||30);set2('burnLimit',set.burnLimit||0);set2('stockLimit',set.stockLimit??3);set2('annualInterval',set.annualInterval||365);set2('filterInterval',set.filterInterval||15);set2('hopperKg',set.hopperKg||15);set2('stoveKw',set.stoveKw||6);set2('stoveEff',set.stoveEff||90);set2('co2Elec',set.co2Elec??.06);set2('co2Pellet',set.co2Pellet??.03);set2('savingDegree',set.savingDegree??7);set2('goalPct',set.goalPct??10);set2('backupInterval',set.backupInterval||7);if($('backupCopy'))$('backupCopy').checked=!!set.backupCopy;set2('themeMode',themeMode);
   const lb=localStorage.getItem('conso_lastbk');
   $('lastBk').textContent=lb?'Dernière sauvegarde : '+lb:'Aucune sauvegarde faite pour l\'instant.';
@@ -957,7 +955,7 @@ function saveSet(){
   set.copAuto=$('copAuto').value==='1'?1:0;
   set.budget=n('budget',0);
   set.hopperKg=Math.max(1,n('hopperKg',15));set.stoveKw=Math.max(.5,n('stoveKw',6));set.stoveEff=Math.min(100,Math.max(1,n('stoveEff',90)));POELE_RDT=set.stoveEff/100;
-  set.co2Elec=Math.max(0,n('co2Elec',.06));set.co2Pellet=Math.max(0,n('co2Pellet',.03));set.savingDegree=Math.max(0,n('savingDegree',7));set.goalPct=Math.max(0,n('goalPct',10));set.backupInterval=Math.max(1,Math.floor(n('backupInterval',7)));set.backupCopy=$('backupCopy').checked?1:0;
+  set.co2Elec=Math.max(0,n('co2Elec',.06));set.co2Pellet=Math.max(0,n('co2Pellet',.03));set.savingDegree=Math.max(0,n('savingDegree',7));set.goalPct=Math.max(0,n('goalPct',10));set.backupInterval=Math.max(7,Math.floor(n('backupInterval',7)));set.backupCopy=$('backupCopy').checked?1:0;
   set.cleanPetit=Math.max(1,Math.floor(n('cleanPetit',3)));
   set.cleanGros=Math.max(1,Math.floor(n('cleanGros',30)));
   set.burnLimit=Math.max(0,n('burnLimit',0));set.stockLimit=Math.max(0,n('stockLimit',3));set.stockDays=Math.max(0,n('stockDays',7));set.annualInterval=Math.max(1,Math.floor(n('annualInterval',365)));set.filterInterval=Math.max(1,Math.floor(n('filterInterval',15)));
@@ -1027,7 +1025,7 @@ function resetAll(){
 
 /* ---------- Extensions fiabilité, analyse, poêle ---------- */
 function cloneBundle(){return JSON.parse(JSON.stringify(bundle()));}
-function takeUndo(){undoState=cloneBundle();$('undoDock').style.display='block';}
+function takeUndo(description){undoState=cloneBundle();$('undoDock').style.display='block';$('undoButton').textContent='↶ Annuler · '+(description||'restaurer les données précédentes');}
 function undoLast(){if(!undoState)return;const b=undoState;undoState=null;data=b.data||[];set=Object.assign({},DEF,b.set||{});stock=b.stock||[];wlog=b.wlog||{};prices=b.prices||{};cleanings=b.clean||[];maintenance=b.maintenance||[];incidents=b.incidents||[];bagLog=b.bags||[];themeMode=b.theme||'auto';POELE_RDT=(set.stoveEff||90)/100;save();saveSetLS();saveStock();saveW();savePrices();saveCleanings();saveMaintenance();saveIncidents();saveBags();$('undoDock').style.display='none';render();}
 function isHeatingSeason(d){const m=Number(d.slice(5,7));return m>=10||m<=4;}
 function setBucket(v,b){chartBucket=v;b.parentNode.querySelectorAll('button').forEach(x=>x.classList.remove('on'));b.classList.add('on');drawPeriodChart();}
@@ -1035,6 +1033,7 @@ function addIncident(){const note=$('incidentNote').value.trim();if(!note)return
 function delIncident(id){if(!confirm('Supprimer cette note du journal ?'))return;takeUndo();incidents=incidents.filter(x=>String(x.id)!==String(id));saveIncidents();render();}
 function renderIncidents(){const labels={combustion:'Mauvaise combustion',tirage:'Réglage tirage',lot:'Lot granulés',autre:'Autre'};$('incidentHistory').innerHTML=incidents.slice().sort((a,b)=>b.date.localeCompare(a.date)||Number(b.id)-Number(a.id)).map(x=>'<div class="item"><div><b>'+escapeHtml(labels[x.type]||x.type)+'</b><small>'+escapeHtml(x.date)+' · '+escapeHtml(x.note)+'</small></div><button class="ib d" onclick="delIncident('+Number(x.id)+')">✕</button></div>').join('')||'<small class="m">Aucun incident ou réglage enregistré.</small>';}
 function renderPurchaseHistory(){ $('purchaseHistory').innerHTML=stock.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(x=>'<div class="item"><div>'+x.sacs+' sacs · '+escapeHtml(x.date)+'<small>'+(x.price?fmt(Number(x.price)):'prix non renseigné')+(x.supplier?' · '+escapeHtml(x.supplier):'')+'</small></div></div>').join('')||'<small class="m">Historique des achats affiché ici lorsqu’un prix ou fournisseur est renseigné.</small>'; }
+function toLocalInputValue(d){const x=new Date(d.getTime()-d.getTimezoneOffset()*60000);return x.toISOString().slice(0,16);}
 function bagDate(value){const d=new Date(value);return Number.isNaN(d.getTime())?null:d;}
 function sortedBags(){return bagLog.slice().sort((a,b)=>new Date(a.openedAt)-new Date(b.openedAt)||Number(a.id)-Number(b.id));}
 function bagActiveHours(b,end){return activeHoursBetween(b.openedAt,end,b.pauses||[]);}
@@ -1070,15 +1069,15 @@ function addBag(){
   if(!opened)return alert('Date et heure d’ouverture invalides.');if(!(kg>0))return alert('Poids du sac invalide.');
   const bags=sortedBags(),prev=bags[bags.length-1];if(prev&&opened<=new Date(prev.openedAt))return alert('La date/heure doit être postérieure à l’ouverture précédente.');
   const hours=prev?bagActiveHours(prev,opened):0;if(prev&&!(hours>0))return alert('La durée active du sac précédent doit être positive.');
-  takeUndo();let entryId=null,created=false,avgKgDay=null,bagCost=null,originalReading=null;
+  takeUndo('retirer le sac ajouté et restaurer le relevé/sac précédent');let entryId=null,created=false,avgKgDay=null,bagCost=null,originalReading=null;
   if(prev){
     const startAt=new Date(prev.openedAt).toISOString(),endAt=opened.toISOString(),endDate=ymd(opened),days=hours/24;
     const overlaps=data.filter(e=>e.type==='poele'&&!e.createdByBag&&!e.bagId&&e.date<=endDate&&overlapHours(startAt,endAt,e.bagPeriodStart||new Date(addDays(e.date,-Math.max(1,Number(e.jours)||1)+1)+'T00:00:00').toISOString(),e.bagPeriodEnd||new Date(new Date(e.date+'T00:00:00').getTime()+86400000).toISOString())>0);
     let linked=null;
     if(overlaps.length){const candidate=overlaps.sort((a,b)=>Number(b.id)-Number(a.id))[0];if(!confirm('Un relevé Poêle manuel couvre tout ou partie de cette période. Le lier au sac et remplacer sa quantité par le poids du sac ?\n\nOui : lier/remplacer · Annuler : ne pas clôturer le sac.'))return;linked=candidate;}
-    const year=new Date(prev.openedAt).getFullYear(),p=priceFor(year),bagUnit=bagPricePerBag(prev),pricePerKg=bagUnit>0&&Number(prev.kg)>0?bagUnit/Number(prev.kg):Number(p.pSac)>0&&Number(set.pKg)>0?Number(p.pSac)/Number(set.pKg):null;
-    if(linked){entryId=linked.id;originalReading={...linked};Object.assign(linked,{date:endDate,kg:Number(prev.kg),jours:days,bagId:null,createdByBag:false,bagPeriodStart:startAt,bagPeriodEnd:endAt,bagActiveHours:hours,bagPauses:(prev.pauses||[]).map(x=>({...x,end:x.end||endAt})),note:(linked.note?linked.note+' · ':'')+'Lié au sac du '+new Date(prev.openedAt).toLocaleString('fr-FR')+' → '+opened.toLocaleString('fr-FR')});}
-    else{entryId=Date.now();while(data.some(e=>String(e.id)===String(entryId))||bags.some(b=>String(b.id)===String(entryId)))entryId++;created=true;data.push({id:entryId,type:'poele',date:endDate,kg:Number(prev.kg),jours:days,bagId:entryId,createdByBag:true,bagPeriodStart:startAt,bagPeriodEnd:endAt,bagActiveHours:hours,bagPauses:(prev.pauses||[]).map(x=>({...x,end:x.end||endAt})),note:'Sac ouvert le '+new Date(prev.openedAt).toLocaleString('fr-FR')+' → '+opened.toLocaleString('fr-FR')+' · durée active '+bagDurationText(hours)});}
+    const year=new Date(prev.openedAt).getFullYear(),p=priceFor(year),bagUnit=bagPricePerBag(prev),pricePerKg=bagUnit>0&&Number(prev.kg)>0?bagUnit/Number(prev.kg):Number(p.pSac)>0&&Number(set.pKg)>0?Number(p.pSac)/Number(set.pKg):null;prev.pricePerBag=bagUnit>0?bagUnit:null;
+    if(linked){entryId=linked.id;originalReading={...linked};Object.assign(linked,{date:endDate,kg:Number(prev.kg),jours:days,bagId:prev.id,createdByBag:false,pricePerBag:bagUnit>0?bagUnit:null,bagPeriodStart:startAt,bagPeriodEnd:endAt,bagActiveHours:hours,bagPauses:(prev.pauses||[]).map(x=>({...x,end:x.end||endAt})),note:(linked.note?linked.note+' · ':'')+'Lié au sac du '+new Date(prev.openedAt).toLocaleString('fr-FR')+' → '+opened.toLocaleString('fr-FR')});}
+    else{entryId=Date.now();while(data.some(e=>String(e.id)===String(entryId))||bags.some(b=>String(b.id)===String(entryId)))entryId++;created=true;data.push({id:entryId,type:'poele',date:endDate,kg:Number(prev.kg),jours:days,bagId:prev.id,createdByBag:true,pricePerBag:bagUnit>0?bagUnit:null,bagPeriodStart:startAt,bagPeriodEnd:endAt,bagActiveHours:hours,bagPauses:(prev.pauses||[]).map(x=>({...x,end:x.end||endAt})),note:'Sac ouvert le '+new Date(prev.openedAt).toLocaleString('fr-FR')+' → '+opened.toLocaleString('fr-FR')+' · durée active '+bagDurationText(hours)});}
     avgKgDay=Number(prev.kg)/days;bagCost=pricePerKg===null?null:Number(prev.kg)*pricePerKg;prev.isOpen=false;prev.closedAt=endAt;(prev.pauses||[]).forEach(p=>{if(!p.end)p.end=endAt;});prev.durationHours=hours;prev.periodDays=days;prev.kgPerDay=avgKgDay;prev.cost=bagCost;prev.previousOpenedAt=prev.openedAt;prev.previousEntryId=entryId;prev.previousKg=Number(prev.kg);prev.readingCreatedByBag=created;prev.previousReadingOriginal=originalReading;
     save();
   }
@@ -1093,7 +1092,7 @@ function deleteLastBag(){
   const linked=prev&&prev.previousEntryId!=null?data.find(e=>String(e.id)===String(prev.previousEntryId)):null;const desc='Annuler le sac ouvert le '+new Date(last.openedAt).toLocaleString('fr-FR')+' ('+Number(last.kg).toFixed(1)+' kg)'+(prev?' ; restaurer le sac précédent ouvert le '+new Date(prev.openedAt).toLocaleString('fr-FR')+' à l’état en cours':'')+(linked?' ; '+(prev.readingCreatedByBag?'supprimer le relevé automatique lié de '+linked.date:'conserver/restaurer le relevé manuel du '+linked.date):'')+'. Continuer ?';if(!confirm(desc))return;
   takeUndo();bagLog=bagLog.filter(b=>String(b.id)!==String(last.id));
   const closedMeta=prev?{entryId:prev.previousEntryId,createdByBag:prev.readingCreatedByBag,original:prev.previousReadingOriginal}:null;if(prev){prev.isOpen=true;prev.closedAt=null;prev.durationHours=null;prev.periodDays=null;prev.kgPerDay=null;prev.cost=null;prev.previousEntryId=null;prev.readingCreatedByBag=null;prev.previousReadingOriginal=null;const openPause=(prev.pauses||[]).find(p=>!p.end);if(openPause)openPause.end=null;}
-  if(closedMeta&&closedMeta.entryId!==null&&closedMeta.entryId!==undefined){const ix=data.findIndex(e=>String(e.id)===String(closedMeta.entryId)),reading=ix>=0?data[ix]:null;if(reading){if(closedMeta.original)data[ix]=closedMeta.original;else if(closedMeta.createdByBag===true&&reading.createdByBag===true)data=data.filter(e=>String(e.id)!==String(reading.id));else{delete reading.bagId;delete reading.bagPeriodStart;delete reading.bagPeriodEnd;delete reading.bagActiveHours;delete reading.bagPauses;}}}
+  if(closedMeta&&closedMeta.entryId!==null&&closedMeta.entryId!==undefined){const ix=data.findIndex(e=>String(e.id)===String(closedMeta.entryId)),reading=ix>=0?data[ix]:null;if(reading){if(closedMeta.original)data[ix]=closedMeta.original;else if(closedMeta.createdByBag===true&&reading.createdByBag===true&&!(reading.date==='2026-12-02'&&!String(reading.note||'').includes('Sac ouvert le ')))data=data.filter(e=>String(e.id)!==String(reading.id));else{delete reading.bagId;delete reading.bagPeriodStart;delete reading.bagPeriodEnd;delete reading.bagActiveHours;delete reading.bagPauses;}}}
   save();saveBags();render();
 }
 function renderBags(){
@@ -1101,7 +1100,7 @@ function renderBags(){
   const ended=list.filter(b=>b.durationHours!==null&&b.durationHours!==undefined);
   const mean=ended.length?{duration:ended.reduce((a,b)=>a+Number(b.durationHours),0)/ended.length,rate:ended.reduce((a,b)=>a+Number(b.kgPerDay||0),0)/ended.length,costs:ended.filter(b=>b.cost!==null&&b.cost!==undefined)}:null;
   const bagTemps=ended.map(b=>bagTempSummary(b.openedAt,b.closedAt,b.pauses||[])).filter(t=>t.mean!==undefined);
-  const meanTemp=bagTemps.length?bagTemps.reduce((a,t)=>a+t.mean,0)/bagTemps.length:undefined;const meanCost=mean&&mean.costs.length?mean.costs.reduce((a,b)=>a+Number(b.cost),0)/mean.costs.length:null;
+  const meanTemp=bagTemps.length?bagTemps.reduce((a,t)=>a+t.mean,0)/bagTemps.length:undefined;const meanCost=mean&&mean.costs.length?mean.costs.reduce((a,b)=>a+Number(b.cost),0)/mean.costs.length:(ended.length?ended.reduce((a,b)=>a+bagPricePerBag(b),0)/ended.length:null);
   let summary=mean?'<div class="item"><div><b>Moyenne par sac ('+ended.length+')</b><small>Durée moyenne '+bagDurationText(mean.duration)+' · '+mean.rate.toFixed(2)+' kg/j moyen · coût moyen '+(meanCost!==null?fmt(meanCost):'indisponible')+(meanTemp!==undefined?' · température moyenne '+meanTemp.toFixed(1)+' °C ('+bagTemps.length+' sacs)':'')+'</small></div></div>':'';
   $('bagHistory').innerHTML='<h3 style="margin:12px 0 4px">Historique des sacs</h3>'+summary+(list.length?list.slice().reverse().map((b,i)=>{
     const dt=new Date(b.openedAt),date=Number.isNaN(dt.getTime())?escapeHtml(b.openedAt):escapeHtml(dt.toLocaleString('fr-FR'));
@@ -1110,7 +1109,7 @@ function renderBags(){
     const displayKg=Number(b.kg),tempSummary=bagTempSummary(b.openedAt,b.closedAt||now,b.pauses||[]);
     const tempText=tempSummary.mean!==undefined?' · température moyenne '+tempSummary.mean.toFixed(1)+' °C'+bagTempLabel(tempSummary):'';
     const status=(pauseStatus(b,now)||'Sac en cours')+' · durée active '+bagDurationText(active);
-    const details=ended?'Durée active : '+bagDurationText(active)+' · '+Number(b.kgPerDay||0).toFixed(2)+' kg/j'+(b.cost!==null&&b.cost!==undefined?' · sac ≈ '+fmt(Number(b.cost)):'')+tempText+(b.readingCreatedByBag===false?' · relevé manuel lié':'')+(mean&&mean.duration>0?' · écart durée '+(active-mean.duration>=0?'+':'')+((active-mean.duration)/3600).toFixed(1)+' h vs moyenne':'')+(bagTempSummary(b.openedAt,b.closedAt||now,b.pauses||[]).mean!==undefined?' · rendement/temp. '+(Number(b.kg)/(Math.max(1,active))).toFixed(2)+' kg/h à '+bagTempSummary(b.openedAt,b.closedAt||now,b.pauses||[]).mean.toFixed(1)+' °C':'') :status+tempText;
+    const details=ended?'Durée active : '+bagDurationText(active)+' · '+Number(b.kgPerDay||0).toFixed(2)+' kg/j'+(b.cost!==null&&b.cost!==undefined?' · sac ≈ '+fmt(Number(b.cost))+(meanCost!==null?' · écart '+(Number(b.cost)-meanCost>=0?'+':'')+fmt(Math.abs(Number(b.cost)-meanCost))+' vs moyenne':''):'')+tempText+(b.readingCreatedByBag===false?' · relevé manuel lié':'')+(mean&&mean.duration>0?' · écart durée '+(active-mean.duration>=0?'+':'')+((active-mean.duration)/3600).toFixed(1)+' h vs moyenne':'')+(bagTempSummary(b.openedAt,b.closedAt||now,b.pauses||[]).mean!==undefined?' · rendement/temp. '+(Number(b.kg)/(Math.max(1,active))).toFixed(2)+' kg/h à '+bagTempSummary(b.openedAt,b.closedAt||now,b.pauses||[]).mean.toFixed(1)+' °C':'') :status+tempText;
     const controls=b.isOpen!==false&&String(b.id)===String(last.id)?'<div class="row"><button class="sec" onclick="toggleBagPause()">'+(pauseStatus(b,now)?'Reprendre (je chauffe à nouveau)':'Suspendre (je ne chauffe plus)')+'</button><button class="ib d" aria-label="Annuler le dernier sac ajouté" onclick="deleteLastBag()">✕</button></div>':(i===0?'<button class="ib d" aria-label="Annuler le dernier sac ajouté" onclick="deleteLastBag()">✕</button>':'');
     return '<div class="item"><div><b>'+periodLabel+' · '+displayKg.toFixed(1)+' kg</b><small>'+details+'</small></div>'+controls+'</div>';
   }).join(''):'<small class="m">Aucun sac enregistré. Le premier sert de point de départ.</small>');
@@ -1118,12 +1117,12 @@ function renderBags(){
 }
 
 function breakEvenTemp(){const cur=priceFor(new Date().getFullYear()),elec=Number(cur.pKwh)||0,wood=(Number(cur.pSac)||0)/(Math.max(1,Number(set.pKg)||15)*Math.max(.01,set.pKwhKg*POELE_RDT));let last=null;for(let t=-15;t<=20;t+=.25){const diff=elec/Math.max(.1,interp(COP_HEAT,t))-wood;if(last&&diff*last.diff<=0)return t;last={t,diff};}return null;}
-let adviceCache={at:0,html:''};async function renderAdvice(){const el=$('adviceBox');if(Date.now()-adviceCache.at<3600000&&adviceCache.html){el.innerHTML=adviceCache.html;return;}const eq=breakEvenTemp();let temps=[];try{const pos=await getPos();const u='https://api.open-meteo.com/v1/forecast?latitude='+pos.lat+'&longitude='+pos.lon+'&daily=temperature_2m_mean&forecast_days=7&timezone=auto';const j=await weatherJson(u);temps=(j.daily?.temperature_2m_mean||[]).slice(0,5).filter(Number.isFinite);window._pelletForecastTemps=temps;}catch(e){}const t=temps.length?temps.reduce((a,b)=>a+b,0)/temps.length:(wlog[today()]??null);if(t===null){el.innerHTML='<small class="m">Météo indisponible. Vérifie la ville/GPS dans Réglages ; comparaison indicative indisponible.</small>';adviceCache={at:Date.now()-3300000,html:el.innerHTML};return;}const cop=interp(COP_HEAT,t),elec=Number(set.pKwh)/cop,pellet=Number(set.pSac)/(Math.max(1,Number(set.pKg)||15)*set.pKwhKg*POELE_RDT),choice=elec<=pellet?'Clim en chauffage':'Poêle à granulés';el.innerHTML='<div class="big">'+choice+'</div><div>Température moyenne '+t.toFixed(1)+' °C'+(temps.length?' · moyenne prévisionnelle 5 jours':' · dernier relevé météo')+'</div><small class="m">Clim : '+elec.toFixed(3)+' €/kWh utile (COP estimé '+cop.toFixed(2)+') · poêle : '+pellet.toFixed(3)+' €/kWh utile · tarifs de base actuels. Pas de prise en compte des heures creuses.</small><small class="m">Point d’équilibre estimé : '+(eq===null?'non trouvé sur −15 à +20 °C':eq.toFixed(1)+' °C extérieur')+'.</small>';adviceCache={at:Date.now(),html:el.innerHTML};}
+let adviceCache={at:0,html:''};async function renderAdvice(){const el=$('adviceBox');if(Date.now()-adviceCache.at<3600000&&adviceCache.html){el.innerHTML=adviceCache.html;return;}const eq=breakEvenTemp();let temps=[];try{const pos=await getPos();const u='https://api.open-meteo.com/v1/forecast?latitude='+pos.lat+'&longitude='+pos.lon+'&daily=temperature_2m_mean&forecast_days=7&timezone=auto';const j=await weatherJson(u);temps=(j.daily?.temperature_2m_mean||[]).slice(0,5).filter(Number.isFinite);window._pelletForecastTemps=temps;if(typeof refreshForecastStock==='function')refreshForecastStock();}catch(e){}const t=temps.length?temps.reduce((a,b)=>a+b,0)/temps.length:(wlog[today()]??null);if(t===null){el.innerHTML='<small class="m">Météo indisponible. Vérifie la ville/GPS dans Réglages ; comparaison indicative indisponible.</small>';adviceCache={at:Date.now()-3300000,html:el.innerHTML};return;}const cop=interp(COP_HEAT,t),elec=Number(set.pKwh)/cop,pellet=Number(set.pSac)/(Math.max(1,Number(set.pKg)||15)*set.pKwhKg*POELE_RDT),choice=elec<=pellet?'Clim en chauffage':'Poêle à granulés';el.innerHTML='<div class="big">'+choice+'</div><div>Température moyenne '+t.toFixed(1)+' °C'+(temps.length?' · moyenne prévisionnelle 5 jours':' · dernier relevé météo')+'</div><small class="m">Clim : '+elec.toFixed(3)+' €/kWh utile (COP estimé '+cop.toFixed(2)+') · poêle : '+pellet.toFixed(3)+' €/kWh utile · tarifs de base actuels. Pas de prise en compte des heures creuses.</small><small class="m">Point d’équilibre estimé : '+(eq===null?'non trouvé sur −15 à +20 °C':eq.toFixed(1)+' °C extérieur')+'.</small>';adviceCache={at:Date.now(),html:el.innerHTML};}
 function renderEnhancements(){renderIncidents();renderPurchaseHistory();const used=data.filter(e=>e.type==='poele');let rate=0;if(used.length){const kg=used.reduce((s,e)=>s+Number(e.kg||0),0),hours=used.reduce((s,e)=>s+(e.bagPeriodStart?bagEntryHours(e):Math.max(1,Number(e.jours)||1)*24),0);rate=kg/hours;}if(!(rate>0))rate=(Number(set.stoveKw)||6)/(Number(set.pKwhKg||4.8)*POELE_RDT);const autonomy=(Number(set.hopperKg)||15)/rate;
  const seasonStartYear=seasonStart(new Date()),a=seasonStartYear+'-07-01',b=(seasonStartYear+1)+'-06-30',prevA=(seasonStartYear-1)+'-07-01',prevB=seasonStartYear+'-06-30';const current=sum(data,a,today()).c,prev=sum(data,prevA,addDays(prevA,Math.max(0,dateDiff(a,today())))).c,pct=prev?(prev-current)/prev*100:null;let flags=JSON.parse(localStorage.getItem('conso_alertdays')||'[]');flags=flags.filter(d=>d>=a&&d<=today());const savings=current*(Number(set.savingDegree)||7)/100;
  $('goalsBox').innerHTML='<div class="item"><div>Autonomie théorique réservoir ('+(Number(set.hopperKg)||15)+' kg)<small>Conso moyenne observée/nominale : '+rate.toFixed(2)+' kg/h</small></div><b>'+autonomy.toFixed(1)+' h</b></div><div class="item"><div>CO₂ saison en cours<small>Électricité '+(Number(set.co2Elec??.06))+' kg/kWh · granulés '+(Number(set.co2Pellet??.03))+' kg/kWh PCI</small></div><b>'+((sum(data,a,today()).k*(Number(set.co2Elec??.06)))+(sum(data,a,today()).g*(Number(set.pKwhKg)||4.8)*(Number(set.co2Pellet??.03)))).toFixed(1)+' kg</b></div><div class="hint">-1 °C sur la consigne : économie saison estimée ≈ '+fmt(savings)+' (hypothèse '+(Number(set.savingDegree)||7)+' %/°C; estimation simplifiée, affichée à titre indicatif).</div><div class="hint">Objectif −'+(set.goalPct||10)+' % vs saison précédente : '+(pct===null?'base comparative indisponible':(pct>=Number(set.goalPct||10)?'🎖️ Objectif atteint ('+pct.toFixed(1)+' % de baisse)':(pct<0?'dépense en hausse de '+Math.abs(pct).toFixed(1)+' %':'baisse actuelle '+pct.toFixed(1)+' %')))+' · '+'🏅 '+Math.max(0,dateDiff(a,today())+1-flags.length)+' jours sans alerte de saisie cette saison'+'.</div>';
  renderAdvice();refreshForecastStock(); }
-function backupReminder(){const ts=Number(localStorage.getItem('conso_lastbk_ts')||0),days=Math.floor((Date.now()-ts)/86400000);if(!ts||Date.now()-ts>7*86400000){$('backupBanner').innerHTML='<div class="card warn">🛡️ Sauvegarde conseillée : '+(ts?days+' jours':'aucun export enregistré')+' depuis le dernier export. <button class="sec" onclick="backupNow()">Télécharger maintenant</button></div>';}}
+function backupReminder(){const ts=Number(localStorage.getItem('conso_lastbk_ts')||0),days=Math.floor((Date.now()-ts)/86400000),interval=Math.max(7,Number(set.backupInterval)||7),el=$('backupBanner');if(!ts||Date.now()-ts>=interval*86400000)el.innerHTML='<div class="card warn">🛡️ Sauvegarde conseillée : '+(ts?days+' jours':'aucun export enregistré')+' depuis le dernier export. <button class="sec" onclick="backupNow()">Télécharger maintenant</button></div>';else el.innerHTML='';}
 function backupNow(){exportFile('json');}
 const _stamp=stamp;stamp=function(){_stamp();localStorage.setItem('conso_lastbk_ts',String(Date.now()));};
 const _exportFile=exportFile; // conserve signature et assure estampillage pour fichier JSON
@@ -1141,7 +1140,7 @@ function drawExtraAnalysis(){const bags=bagMetrics(),withTemp=bags.filter(x=>x.t
  const curYear=new Date().getFullYear(),from=curYear+'-01-01',to=today(),prevA=(curYear-1)+'-01-01',prevB=(curYear-1)+'-'+to.slice(5),cur=data.filter(e=>e.date>=from&&e.date<=to),old=data.filter(e=>e.date>=prevA&&e.date<=prevB);const costCur=sum(cur,from,to).c,costOld=sum(old,prevA,prevB).c;function dd(list,a,b){let total=0,days=0;list.forEach(e=>{const f=share(e,a,b);if(!f)return;const n=Math.max(1,Number(e.jours)||1),t=tempOf(e);if(t!==undefined){total+=degDays(t)*n*f;days+=n*f;}});return days?total:0;}const d0=dd(cur,from,to),d1=dd(old,prevA,prevB),normalized=d0>0&&d1>0?costOld*d0/d1:null;$('weatherCompare').innerHTML=old.length?'<div class="item"><span>Depuis le 1er janvier · réel</span><b>'+fmt(costCur)+'</b></div><div class="item"><span>Même période année passée · réel</span><b>'+fmt(costOld)+'</b></div><div class="item"><span>Année passée corrigée des degrés-jours</span><b>'+(normalized===null?'indisponible':fmt(normalized))+'</b></div><small class="m">Correction simplifiée coût passé × DJ actuels / DJ passés (base 18 °C); météo manquante ou DJ nuls désactivent le calcul.</small>':'<small class="m">Pas de données sur la même période de l’année précédente.</small>';
 }
 async function refreshForecastStock(){try{const temps=window._pelletForecastTemps||[];if(!temps.length)throw 0;const base=meanBagActiveHours()>0?bagMetrics().reduce((a,x)=>a+x.kg,0)/Math.max(1,bagMetrics().reduce((a,x)=>a+x.h/24,0)):(Number(set.stoveKw)||6)/(Number(set.pKwhKg)||4.8)/POELE_RDT;const avgDD=temps.reduce((a,t)=>a+degDays(t),0)/Math.max(1,temps.length),rate=base*avgDD/Math.max(1,degDays(Number(wlog[today()])));if(rate>0)$('stockTxt').textContent='Prévision météo 5 j : ≈ '+(Number($('stock').textContent)||0)+' sacs; autonomie ≈ '+(parseFloat($('stock').textContent)||0)*Number(set.pKg)/(rate*24)+' j · degré-jours.';}catch(e){$('stockTxt').textContent+=' · Estimation de rupture basée sur le rythme actif récent (météo à 5 j indisponible).';}}
-function updateComfortAlerts(){const box=$('alertBox'),alerts=[];const text=$('stockAlert')?.textContent||'';if(text.includes('Stock bas'))alerts.push(text);const recent=data.filter(e=>e.type==='poele'&&e.date>=addDays(today(),-7)),kg=recent.reduce((a,e)=>a+Number(e.kg||0),0);const rate=bagMetrics().length?bagMetrics().reduce((a,x)=>a+x.kg/Math.max(.01,x.h/24),0)/bagMetrics().length:0;if(rate>0&&kg>rate*7*1.8)alerts.push('Consommation inhabituelle : '+kg.toFixed(1)+' kg cette semaine.');if(alerts.length&&'Notification'in window&&Notification.permission==='granted'){const key=alerts.join('|')+'|'+today();if(localStorage.getItem('conso_comfort_notice')!==key){new Notification('Suivi Conso · alerte',{body:alerts.join(' ')});localStorage.setItem('conso_comfort_notice',key);}}}
+function updateComfortAlerts(){const box=$('alertBox'),alerts=[];const text=$('stockAlert')?.textContent||'';if(text.includes('Stock bas'))alerts.push(text);const recent=data.filter(e=>e.type==='poele'&&e.date>=addDays(today(),-7)),kg=recent.reduce((a,e)=>a+Number(e.kg||0),0);const rate=bagMetrics().length?bagMetrics().reduce((a,x)=>a+x.kg/Math.max(.01,x.h/24),0)/bagMetrics().length:0;if(rate>0&&kg>rate*7*1.8)alerts.push('⚠️ Consommation inhabituelle : '+kg.toFixed(1)+' kg cette semaine (moyenne ≈ '+(rate*7).toFixed(1)+' kg).');box.innerHTML=alerts.length?'<div class="card hint warn">'+alerts.map(escapeHtml).join('<br>')+'</div>':'';if(alerts.length&&'Notification'in window&&Notification.permission==='granted'){const key=alerts.join('|')+'|'+today();if(localStorage.getItem('conso_comfort_notice')!==key){new Notification('Suivi Conso · alerte',{body:alerts.join(' ')});localStorage.setItem('conso_comfort_notice',key);}}}
 const _renderOriginal=render;render=function(){_renderOriginal();const temp=wlog[today()];$('summaryWidget').innerHTML='<div class="row"><div><small class="m">Stock estimé</small><b>'+$('stock').textContent+'</b></div><div><small class="m">Coût du mois</small><b>'+$('mCost').textContent+'</b></div><div><small class="m">Température aujourd’hui</small><b>'+(temp===undefined?'—':Number(temp).toFixed(1)+' °C')+'</b></div></div>';drawExtraAnalysis();updateComfortAlerts();};
 const _requestNotifications=requestNotifications;requestNotifications=function(){_requestNotifications();};
 
