@@ -57,11 +57,14 @@ small.m{color:var(--mut);font-size:12px;display:block;margin-top:4px}
 .clean-badge{display:inline-block;border-radius:999px;padding:4px 9px;font-size:12px;font-weight:700}
 .clean-green{background:#14532d;color:#bbf7d0}.clean-orange{background:#78350f;color:#fde68a}.clean-red{background:#7f1d1d;color:#fecaca}
 .clean-status{padding:10px 0;border-bottom:1px solid var(--bd)}.clean-status:last-child{border:0}
+#appToast{position:fixed;left:50%;bottom:82px;transform:translateX(-50%);z-index:20;max-width:calc(100vw - 28px);padding:12px 18px;border-radius:10px;background:#166534;color:#fff;font-weight:700;box-shadow:0 4px 18px #0007;text-align:center;display:none}
+#appToast.error{background:#991b1b}
 .clean-status-head{display:flex;justify-content:space-between;align-items:center;gap:8px}.clean-history{margin-top:10px}
 </style>
 </head>
 <body>
 <header>🔥❄️ Suivi Conso <span onclick="toggleTheme()">🌓</span></header>
+<div id="appToast" role="status" aria-live="polite"></div>
 
 <div id="tab-home" class="tab on">
   <div id="alertBox"></div><div id="backupBanner"></div>
@@ -245,7 +248,7 @@ small.m{color:var(--mut);font-size:12px;display:block;margin-top:4px}
     <input type="text" id="city" placeholder="ex : Lyon">
     <small class="m" id="wInfo">Journal météo : chargement…</small>
     <button class="sec" onclick="rebuildW()">🔄 Reconstruire le journal météo</button>
-    <button class="main" onclick="saveSet()">Enregistrer</button>
+    <button class="main" id="saveSettingsButton" type="button">Enregistrer</button>
   </div>
   <div class="card">
     <h3>Tarifs par année</h3>
@@ -908,7 +911,7 @@ function render(){
   set2('pSac',set.pSac);set2('pKg',set.pKg);set2('pKwhKg',set.pKwhKg);
   set2('cop',set.cop);set2('seer',set.seer);set2('copAuto',set.copAuto?'1':'0');
   set2('budget',set.budget||'');set2('stockDays',set.stockDays??7);set2('city',set.city||'');
-  set2('cleanPetit',set.cleanPetit||3);set2('cleanGros',set.cleanGros||30);set2('burnLimit',set.burnLimit||0);set2('stockLimit',set.stockLimit??3);set2('annualInterval',set.annualInterval||365);set2('filterInterval',set.filterInterval||15);set2('hopperKg',set.hopperKg||15);set2('stoveKw',set.stoveKw||6);set2('stoveEff',set.stoveEff||90);set2('co2Elec',set.co2Elec??.06);set2('co2Pellet',set.co2Pellet??.03);set2('savingDegree',set.savingDegree??7);set2('goalPct',set.goalPct??10);set2('backupInterval',set.backupInterval||7);if($('backupCopy'))$('backupCopy').checked=!!set.backupCopy;set2('themeMode',themeMode);
+  set2('cleanPetit',set.cleanPetit||3);set2('cleanGros',set.cleanGros||30);set2('burnLimit',set.burnLimit||0);set2('annualInterval',set.annualInterval||365);set2('filterInterval',set.filterInterval||15);set2('hopperKg',set.hopperKg||15);set2('stoveKw',set.stoveKw||6);set2('stoveEff',set.stoveEff||90);set2('co2Elec',set.co2Elec??.06);set2('co2Pellet',set.co2Pellet??.03);set2('savingDegree',set.savingDegree??7);set2('goalPct',set.goalPct??10);set2('backupInterval',set.backupInterval||7);if($('backupCopy'))$('backupCopy').checked=!!set.backupCopy;set2('themeMode',themeMode);
   const lb=localStorage.getItem('conso_lastbk');
   $('lastBk').textContent=lb?'Dernière sauvegarde : '+lb:'Aucune sauvegarde faite pour l\'instant.';
   renderEnhancements();
@@ -943,29 +946,52 @@ function renderHist(){
 }
 
 /* ---------- Réglages ---------- */
-function saveSet(){
-  const n=(id,d)=>{const v=parseFloat($(id).value);return isNaN(v)?d:v;};
-  set.pKwh=n('pKwh',set.pKwh);
-  set.pHc=n('pHc',0);
-  set.hcA=n('hcA',22);set.hcB=n('hcB',6);
-  set.pSac=n('pSac',set.pSac);
-  set.pKg=n('pKg',15)||15;
-  set.pKwhKg=n('pKwhKg',4.8);
-  set.cop=n('cop',3.6);set.seer=n('seer',3.4);
-  set.copAuto=$('copAuto').value==='1'?1:0;
-  set.budget=n('budget',0);
-  set.hopperKg=Math.max(1,n('hopperKg',15));set.stoveKw=Math.max(.5,n('stoveKw',6));set.stoveEff=Math.min(100,Math.max(1,n('stoveEff',90)));POELE_RDT=set.stoveEff/100;
-  set.co2Elec=Math.max(0,n('co2Elec',.06));set.co2Pellet=Math.max(0,n('co2Pellet',.03));set.savingDegree=Math.max(0,n('savingDegree',7));set.goalPct=Math.max(0,n('goalPct',10));set.backupInterval=Math.max(7,Math.floor(n('backupInterval',7)));set.backupCopy=$('backupCopy').checked?1:0;
-  set.cleanPetit=Math.max(1,Math.floor(n('cleanPetit',3)));
-  set.cleanGros=Math.max(1,Math.floor(n('cleanGros',30)));
-  set.burnLimit=Math.max(0,n('burnLimit',0));set.stockLimit=Math.max(0,n('stockLimit',3));set.stockDays=Math.max(0,n('stockDays',7));set.annualInterval=Math.max(1,Math.floor(n('annualInterval',365)));set.filterInterval=Math.max(1,Math.floor(n('filterInterval',15)));
-  themeMode=$('themeMode').value||'auto';localStorage.setItem('conso_theme',themeMode);applyTheme();
-  set.city=$('city').value.trim();
-  saveSetLS();
-  alert('Réglages enregistrés ✓');
-  render();
-  syncWeather();
+function showAppToast(message,isError=false){
+  const el=$('appToast');if(!el)return;
+  el.textContent=message;el.classList.toggle('error',isError);el.style.display='block';
+  clearTimeout(showAppToast.timer);showAppToast.timer=setTimeout(()=>{el.style.display='none';},3500);
 }
+function saveSet(){
+  // Les champs facultatifs/nouveaux ne doivent jamais empêcher la sauvegarde des autres réglages.
+  const field=id=>$(id);
+  const number=(id,fallback)=>{const el=field(id);if(!el)return fallback;const value=parseFloat(el.value);return Number.isFinite(value)?value:fallback;};
+  const checked=(id,fallback=false)=>{const el=field(id);return el?!!el.checked:fallback;};
+  const value=(id,fallback='')=>{const el=field(id);return el?el.value:fallback;};
+  try{
+    set.pKwh=number('pKwh',set.pKwh);set.pHc=number('pHc',0);
+    set.hcA=number('hcA',22);set.hcB=number('hcB',6);
+    set.pSac=number('pSac',set.pSac);set.pKg=number('pKg',15)||15;
+    set.pKwhKg=number('pKwhKg',4.8);set.cop=number('cop',3.6);set.seer=number('seer',3.4);
+    set.copAuto=value('copAuto','1')==='1'?1:0;set.budget=number('budget',0);
+    set.hopperKg=Math.max(1,number('hopperKg',15));set.stoveKw=Math.max(.5,number('stoveKw',6));
+    set.stoveEff=Math.min(100,Math.max(1,number('stoveEff',90)));POELE_RDT=set.stoveEff/100;
+    set.co2Elec=Math.max(0,number('co2Elec',.06));
+    set.co2Pellet=Math.max(0,number('co2Pellet',.03));set.savingDegree=Math.max(0,number('savingDegree',7));
+    set.goalPct=Math.max(0,number('goalPct',10));set.backupInterval=Math.max(7,Math.floor(number('backupInterval',7)));
+    set.backupCopy=checked('backupCopy',!!set.backupCopy)?1:0;
+    set.cleanPetit=Math.max(1,Math.floor(number('cleanPetit',3)));set.cleanGros=Math.max(1,Math.floor(number('cleanGros',30)));
+    set.burnLimit=Math.max(0,number('burnLimit',0));set.stockDays=Math.max(0,number('stockDays',7));
+    set.annualInterval=Math.max(1,Math.floor(number('annualInterval',365)));
+    set.filterInterval=Math.max(1,Math.floor(number('filterInterval',15)));
+    themeMode=value('themeMode',themeMode||'auto')||'auto';
+    localStorage.setItem('conso_theme',themeMode);applyTheme();set.city=value('city',set.city||'').trim();
+    saveSetLS();
+    // Confirm the durable write before optional redraw work; a display error must not mask success.
+    showAppToast('Réglages enregistrés');
+    try{render();}catch(renderError){console.error('Réglages enregistrés, mais actualisation de l’affichage impossible :',renderError);}
+    try{syncWeather();}catch(weatherError){console.error('Réglages enregistrés, mais actualisation météo impossible :',weatherError);}
+    return true;
+  }catch(error){
+    console.error('Erreur lors de l’enregistrement des réglages :',error);
+    try{showAppToast('Erreur : réglages non enregistrés'+(error&&error.message?' — '+error.message:''),true);}
+    catch(toastError){alert('Erreur : réglages non enregistrés'+(error&&error.message?' — '+error.message:''));}
+    return false;
+  }
+}
+// Exposition explicite pour compatibilité avec tout appel inline ou intégration externe.
+window.saveSet=saveSet;
+const saveSettingsButton=$('saveSettingsButton');
+if(saveSettingsButton)saveSettingsButton.addEventListener('click',event=>{event.preventDefault();saveSet();});
 
 function printAnnualReport(){const year=new Date().getFullYear(),a=year+'-01-01',b=year+'-12-31',entries=data.filter(e=>share(e,a,b)>0),total=sum(entries,a,b);const w=window.open('','_blank');if(!w)return alert('Autorise les fenêtres surgissantes pour imprimer le bilan.');const rows=entries.slice().sort((x,y)=>x.date.localeCompare(y.date)).map(e=>'<tr><td>'+escapeHtml(e.date)+'</td><td>'+escapeHtml(NAMES[e.type])+'</td><td>'+(e.kwh||'')+'</td><td>'+(e.kg||'')+'</td><td>'+fmt(cost(e))+'</td></tr>').join('');w.document.write('<!doctype html><html lang="fr"><meta charset="utf-8"><title>Bilan chauffage '+year+'</title><style>body{font:14px system-ui;margin:28px;color:#111}h1{color:#17465e}table{border-collapse:collapse;width:100%;margin-top:20px}td,th{border-bottom:1px solid #bbb;padding:7px;text-align:left}th{background:#e8f0f3}@media print{button{display:none}}</style><h1>Bilan chauffage / climatisation — '+year+'</h1><p>Total : <b>'+fmt(total.c)+'</b> · Clim : '+total.k.toFixed(1)+' kWh · Granulés : '+total.g.toFixed(1)+' kg · '+entries.length+' relevés</p><button onclick="print()">Imprimer / Enregistrer en PDF</button><table><thead><tr><th>Date</th><th>Appareil</th><th>kWh</th><th>kg</th><th>Coût</th></tr></thead><tbody>'+rows+'</tbody></table></html>');w.document.close();setTimeout(()=>w.print(),250);}
 /* ---------- Sauvegardes ---------- */
