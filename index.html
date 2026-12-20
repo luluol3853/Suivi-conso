@@ -244,10 +244,14 @@ small.m{color:var(--mut);font-size:12px;display:block;margin-top:4px}
     <label>Intervalle nettoyage filtres (jours)</label><input type="number" id="filterInterval" min="1" step="1">
     <label>Mode d’affichage</label><select id="themeMode"><option value="auto">Automatique (appareil)</option><option value="light">Clair</option><option value="dark">Sombre</option></select>
     <button class="sec" onclick="requestNotifications()">🔔 Autoriser les notifications de rappel</button><small class="m">Les rappels web ne sont vérifiés qu’à l’ouverture de l’application; ils ne fonctionnent pas en arrière-plan si la page est fermée.</small>
-    <label>Ville pour la météo (si GPS refusé)</label>
-    <input type="text" id="city" placeholder="ex : Lyon">
+    <h3 style="margin-top:18px">Lieu fixe</h3>
+    <small class="m">La météo et l’historique sont calculés pour ce lieu, même en déplacement.</small>
+    <label>Lieu</label><input type="text" id="fixedPlace" placeholder="Belleville-en-Beaujolais">
+    <div class="row"><div style="flex:1"><label>Latitude</label><input type="number" id="fixedLat" step="0.00001" min="-90" max="90"></div><div style="flex:1"><label>Longitude</label><input type="number" id="fixedLon" step="0.00001" min="-180" max="180"></div></div>
+    <label><input type="checkbox" id="useCurrentPosition" style="width:auto"> Utiliser ma position actuelle</label>
+    <small class="m">Désactivé par défaut. Active-le temporairement pour utiliser la position GPS de cet appareil.</small>
     <small class="m" id="wInfo">Journal météo : chargement…</small>
-    <button class="sec" onclick="rebuildW()">🔄 Reconstruire le journal météo</button>
+    <button class="sec" onclick="rebuildWeather()">🔄 Recalculer la météo</button>
     <button class="main" id="saveSettingsButton" type="button">Enregistrer</button>
   </div>
   <div class="card">
@@ -282,11 +286,17 @@ small.m{color:var(--mut);font-size:12px;display:block;margin-top:4px}
 </nav>
 <script>
 const $=id=>document.getElementById(id);
-const DEF={pKwh:0.2516,pHc:0,hcA:22,hcB:6,pSac:6.5,pKg:15,pKwhKg:4.8,cop:3.6,seer:3.4,budget:0,city:'',copAuto:1,lat:null,lon:null,cityFor:'',cleanPetit:3,cleanGros:30,burnLimit:0,stockLimit:3,stockDays:7,annualInterval:365,filterInterval:15,hopperKg:15,stoveKw:6,stoveEff:90,co2Elec:.06,co2Pellet:.03,savingDegree:7,goalPct:10,backupInterval:7,backupCopy:0};
+const DEF={pKwh:0.2516,pHc:0,hcA:22,hcB:6,pSac:6.5,pKg:15,pKwhKg:4.8,cop:3.6,seer:3.4,budget:0,city:'',copAuto:1,lat:null,lon:null,cityFor:'',locationMode:'fixed',fixedPlace:'Belleville-en-Beaujolais',fixedLat:46.11,fixedLon:4.75,useCurrentPosition:false,cleanPetit:3,cleanGros:30,burnLimit:0,stockLimit:3,stockDays:7,annualInterval:365,filterInterval:15,hopperKg:15,stoveKw:6,stoveEff:90,co2Elec:.06,co2Pellet:.03,savingDegree:7,goalPct:10,backupInterval:7,backupCopy:0};
 let data=JSON.parse(localStorage.getItem('conso_data')||'[]');if(!Array.isArray(data))data=[];
 let set=Object.assign({},DEF,JSON.parse(localStorage.getItem('conso_set')||'{}'));
+// Migrate legacy installs: prior lat/lon values may have been silently overwritten by GPS.
+if(!Object.prototype.hasOwnProperty.call(JSON.parse(localStorage.getItem('conso_set')||'{}'),'locationMode')){set.locationMode='fixed';set.fixedPlace='Belleville-en-Beaujolais';set.fixedLat=46.11;set.fixedLon=4.75;set.useCurrentPosition=false;}
 let stock=JSON.parse(localStorage.getItem('conso_stock')||'[]');if(!Array.isArray(stock))stock=[];
 let wlog=JSON.parse(localStorage.getItem('conso_wlog')||'{}');
+const weatherKeyFor=(p)=>Number(p.lat).toFixed(5)+','+Number(p.lon).toFixed(5);
+function invalidateWeatherForLocation(p){const key=weatherKeyFor(p);if(localStorage.getItem('conso_wlog_location')!==key){wlog={};saveW();localStorage.setItem('conso_wlog_location',key);window._pelletForecastTemps=[];adviceCache={at:0,html:'',key};}return key;}
+// Legacy weather journal has no coordinate provenance, so never trust it for the new fixed default.
+if(!set.useCurrentPosition){const initialKey=weatherKeyFor({lat:set.fixedLat,lon:set.fixedLon});if(localStorage.getItem('conso_wlog_location')!==initialKey){wlog={};localStorage.setItem('conso_wlog',JSON.stringify(wlog));localStorage.setItem('conso_wlog_location',initialKey);}}
 let prices=JSON.parse(localStorage.getItem('conso_prices')||'{}');
 let cleanings=JSON.parse(localStorage.getItem('conso_clean')||'[]');
 let maintenance=JSON.parse(localStorage.getItem('conso_maint')||'[]');
@@ -453,9 +463,12 @@ function spanDays(e){
 }
 function activeHoursBetween(start,end,pauses){
   const a=bagDate(start),b=bagDate(end);if(!a||!b||b<=a)return 0;
-  let hours=(b-a)/3600000;
-  (pauses||[]).forEach(p=>{const ps=bagDate(p.start),pe=bagDate(p.end)||b;if(!ps)return;const lo=Math.max(a,ps),hi=Math.min(b,pe);if(hi>lo)hours-=(hi-lo)/3600000;});
-  return Math.max(0,hours);
+  const intervals=[];
+  (pauses||[]).forEach(p=>{const ps=bagDate(p.start),pe=bagDate(p.end)||b;if(!ps)return;const lo=Math.max(a,ps),hi=Math.min(b,pe);if(hi>lo)intervals.push([lo,hi]);});
+  intervals.sort((x,y)=>x[0]-y[0]);let pausedMs=0,cursor=a;
+  intervals.forEach(([lo,hi])=>{const start=Math.max(lo,cursor);if(hi>start){pausedMs+=hi-start;cursor=hi;}});
+  // An open pause (end missing) is clipped to the requested end, so active time freezes at pause.start.
+  return Math.max(0,((b-a)-pausedMs)/3600000);
 }
 function bagEntryHours(e){return Number(e.bagActiveHours)>0?Number(e.bagActiveHours):activeHoursBetween(e.bagPeriodStart,e.bagPeriodEnd,e.bagPauses||[]);}
 function share(e,from,to){
@@ -576,28 +589,17 @@ async function weatherJson(url){
     return await response.json();
   }finally{clearTimeout(timer);}
 }
-function getPos(){
-  return new Promise(async(res,rej)=>{
-    const city=(set.city||'').trim();
-    if(set.lat!==null&&set.lon!==null&&(!city||set.cityFor===city))return res({lat:set.lat,lon:set.lon});
-    async function byCity(){
-      if(!city)return false;
-      try{
-        const j=await weatherJson('https://geocoding-api.open-meteo.com/v1/search?count=1&language=fr&name='+encodeURIComponent(city));
-        if(j.results&&j.results.length){
-          set.lat=j.results[0].latitude;set.lon=j.results[0].longitude;set.cityFor=city;saveSetLS();
-          res({lat:set.lat,lon:set.lon});return true;
-        }
-      }catch(e){}
-      return false;
-    }
-    if(city&&await byCity())return;
-    if(!navigator.geolocation)return rej('nopos');
-    navigator.geolocation.getCurrentPosition(p=>{
-      set.lat=Math.round(p.coords.latitude*100)/100;set.lon=Math.round(p.coords.longitude*100)/100;set.cityFor='';saveSetLS();
-      res({lat:set.lat,lon:set.lon});
-    },()=>rej('nopos'),{timeout:WEATHER_TIMEOUT_MS});
-  });
+async function getPos(){
+  if(set.useCurrentPosition){
+    if(!navigator.geolocation)throw new Error('GPS indisponible');
+    const p=await new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(
+      g=>resolve({lat:Math.round(g.coords.latitude*100000)/100000,lon:Math.round(g.coords.longitude*100000)/100000}),
+      reject,{timeout:WEATHER_TIMEOUT_MS}));
+    invalidateWeatherForLocation(p);return p;
+  }
+  const lat=Number(set.fixedLat),lon=Number(set.fixedLon);
+  if(!Number.isFinite(lat)||lat < -90||lat>90||!Number.isFinite(lon)||lon < -180||lon>180)throw new Error('Coordonnées fixes invalides');
+  const p={lat,lon};invalidateWeatherForLocation(p);return p;
 }
 function weatherUrl(base,p,a,d){
   return base+'?latitude='+p.lat+'&longitude='+p.lon+'&start_date='+a+'&end_date='+d+'&daily=temperature_2m_mean&timezone=auto';
@@ -630,18 +632,18 @@ async function fetchTemp(){
   const a=addDays(d,-(n-1));
   $('tempInfo').textContent='Recherche…';
   try{
+    const p=await getPos();
     let l=[];
     for(let i=0;i<n;i++){const x=addDays(a,i);if(wlog[x]!==undefined)l.push(wlog[x]);}
     if(l.length!==n){
-      const p=await getPos();
       await loadWeatherRange(a,d,p);
       l=[];for(let i=0;i<n;i++){const x=addDays(a,i);if(wlog[x]!==undefined)l.push(wlog[x]);}
     }
     if(!l.length)throw new Error('Aucune température disponible');
     const m=Math.round(l.reduce((sum,t)=>sum+t,0)/l.length*10)/10;
-    $('temp').value=m;
+    $('temp').value=m;$('temp').dataset.weatherAuto='1';
     $('tempInfo').textContent=l.length===n?'Moyenne du '+a+' au '+d+' : '+m+' °C':'Moyenne météo partielle ('+l.length+'/'+n+' jours) : '+m+' °C';
-  }catch(e){$('tempInfo').textContent='Impossible (hors ligne, GPS refusé ou date future). Saisis à la main ou indique une ville dans Réglages.';}
+  }catch(e){$('tempInfo').textContent='Impossible (hors ligne, position refusée ou date future). Saisis à la main ou vérifie le lieu dans Réglages.';}
 }
 let weatherSyncPromise=null;
 function syncWeather(){
@@ -651,6 +653,7 @@ function syncWeather(){
 }
 async function syncWeatherTask(){
   try{
+    const p=await getPos();
     const currentDay=today();
     const keys=Object.keys(wlog).sort();
     let start;
@@ -661,19 +664,29 @@ async function syncWeatherTask(){
     }
     if(start>currentDay){$('wInfo').textContent='Journal météo à jour ('+keys.length+' jours)';return;}
     $('wInfo').textContent='Journal météo : actualisation en arrière-plan…';
-    const p=await getPos();
     const changed=await loadWeatherRange(start,currentDay,p);
     $('wInfo').textContent='Journal météo : '+Object.keys(wlog).length+' jours';
     if(changed)render();
-  }catch(err){$('wInfo').textContent='Météo indisponible (hors ligne ou position non définie : indique une ville).';}
+  }catch(err){$('wInfo').textContent='Météo indisponible (hors ligne, position refusée ou coordonnées invalides).';}
 }
-function rebuildW(){wlog={};saveW();render();syncWeather();}
+async function rebuildWeather(){
+  $('wInfo').textContent='Recalcul de la météo pour le lieu sélectionné…';
+  try{
+    const p=await getPos(),key=weatherKeyFor(p);wlog={};saveW();localStorage.setItem('conso_wlog_location',key);window._pelletForecastTemps=[];adviceCache={at:0,html:'',key};
+    const currentDay=today(),start=data.length?data.map(e=>addDays(e.date,-((e.jours>1?e.jours:1)-1))).sort()[0]:ymd(new Date(Date.now()-60*86400000));
+    await loadWeatherRange(start,currentDay,p);
+    // Refresh only temperatures explicitly marked as automatically fetched; manual entries remain untouched.
+    data.forEach(e=>{if(e.tempSource!=='weather')return;let values=[];if(e.bagPeriodStart&&e.bagPeriodEnd){const t=bagTempSummary(e.bagPeriodStart,e.bagPeriodEnd,e.bagPauses||[]);if(t.mean!==undefined)e.temp=t.mean;else delete e.temp;}else{values=spanDays(e).map(d=>wlog[d]).filter(v=>v!==undefined&&Number.isFinite(Number(v)));if(values.length)e.temp=Math.round(values.reduce((a,b)=>a+Number(b),0)/values.length*10)/10;else delete e.temp;}});save();
+    $('wInfo').textContent='Journal météo recalculé pour '+(set.useCurrentPosition?'votre position actuelle':set.fixedPlace||'le lieu fixe')+' ('+Object.keys(wlog).length+' jours)'+(data.some(e=>e.tempSource==='weather')?' · températures météo enregistrées actualisées':'');render();
+  }catch(err){$('wInfo').textContent='Recalcul impossible (réseau/GPS ou coordonnées invalides).';}
+}
+function rebuildW(){return rebuildWeather();}
   /* ---------- Saisie ---------- */
 function readForm(){
   const type= $ ('type').value,date= $ ('date').value;
   if(!date){alert('Date manquante');return null;}
   const e={id:editId||Date.now(),type,date,note: $ ('note').value};
-  const t=parseFloat( $ ('temp').value);if(!isNaN(t))e.temp=t;
+  const t=parseFloat( $ ('temp').value);if(!isNaN(t)){e.temp=t;if($('temp').dataset.weatherAuto==='1')e.tempSource='weather';}
   const j=parseInt( $ ('jours').value);if(j>1)e.jours=j;
   if(type==='poele'){
     const kg=parseFloat( $ ('kg').value);
@@ -910,7 +923,7 @@ function render(){
   set2('pKwh',set.pKwh);set2('pHc',set.pHc||'');set2('hcA',set.hcA);set2('hcB',set.hcB);
   set2('pSac',set.pSac);set2('pKg',set.pKg);set2('pKwhKg',set.pKwhKg);
   set2('cop',set.cop);set2('seer',set.seer);set2('copAuto',set.copAuto?'1':'0');
-  set2('budget',set.budget||'');set2('stockDays',set.stockDays??7);set2('city',set.city||'');
+  set2('budget',set.budget||'');set2('stockDays',set.stockDays??7);set2('fixedPlace',set.fixedPlace||'Belleville-en-Beaujolais');set2('fixedLat',set.fixedLat??46.11);set2('fixedLon',set.fixedLon??4.75);if($('useCurrentPosition'))$('useCurrentPosition').checked=!!set.useCurrentPosition;
   set2('cleanPetit',set.cleanPetit||3);set2('cleanGros',set.cleanGros||30);set2('burnLimit',set.burnLimit||0);set2('annualInterval',set.annualInterval||365);set2('filterInterval',set.filterInterval||15);set2('hopperKg',set.hopperKg||15);set2('stoveKw',set.stoveKw||6);set2('stoveEff',set.stoveEff||90);set2('co2Elec',set.co2Elec??.06);set2('co2Pellet',set.co2Pellet??.03);set2('savingDegree',set.savingDegree??7);set2('goalPct',set.goalPct??10);set2('backupInterval',set.backupInterval||7);if($('backupCopy'))$('backupCopy').checked=!!set.backupCopy;set2('themeMode',themeMode);
   const lb=localStorage.getItem('conso_lastbk');
   $('lastBk').textContent=lb?'Dernière sauvegarde : '+lb:'Aucune sauvegarde faite pour l\'instant.';
@@ -969,12 +982,15 @@ function saveSet(){
     set.co2Pellet=Math.max(0,number('co2Pellet',.03));set.savingDegree=Math.max(0,number('savingDegree',7));
     set.goalPct=Math.max(0,number('goalPct',10));set.backupInterval=Math.max(7,Math.floor(number('backupInterval',7)));
     set.backupCopy=checked('backupCopy',!!set.backupCopy)?1:0;
+    set.locationMode='fixed';set.fixedPlace=value('fixedPlace',set.fixedPlace||'Belleville-en-Beaujolais').trim()||'Lieu fixe';
+    set.fixedLat=number('fixedLat',46.11);set.fixedLon=number('fixedLon',4.75);set.useCurrentPosition=checked('useCurrentPosition',false);
+    if(set.fixedLat < -90||set.fixedLat>90||set.fixedLon < -180||set.fixedLon>180)throw new Error('Latitude/longitude hors limites.');
     set.cleanPetit=Math.max(1,Math.floor(number('cleanPetit',3)));set.cleanGros=Math.max(1,Math.floor(number('cleanGros',30)));
     set.burnLimit=Math.max(0,number('burnLimit',0));set.stockDays=Math.max(0,number('stockDays',7));
     set.annualInterval=Math.max(1,Math.floor(number('annualInterval',365)));
     set.filterInterval=Math.max(1,Math.floor(number('filterInterval',15)));
     themeMode=value('themeMode',themeMode||'auto')||'auto';
-    localStorage.setItem('conso_theme',themeMode);applyTheme();set.city=value('city',set.city||'').trim();
+    localStorage.setItem('conso_theme',themeMode);applyTheme();set.city='';
     saveSetLS();
     // Confirm the durable write before optional redraw work; a display error must not mask success.
     showAppToast('Réglages enregistrés');
@@ -1060,7 +1076,7 @@ function delIncident(id){if(!confirm('Supprimer cette note du journal ?'))return
 function renderIncidents(){const labels={combustion:'Mauvaise combustion',tirage:'Réglage tirage',lot:'Lot granulés',autre:'Autre'};$('incidentHistory').innerHTML=incidents.slice().sort((a,b)=>b.date.localeCompare(a.date)||Number(b.id)-Number(a.id)).map(x=>'<div class="item"><div><b>'+escapeHtml(labels[x.type]||x.type)+'</b><small>'+escapeHtml(x.date)+' · '+escapeHtml(x.note)+'</small></div><button class="ib d" onclick="delIncident('+Number(x.id)+')">✕</button></div>').join('')||'<small class="m">Aucun incident ou réglage enregistré.</small>';}
 function renderPurchaseHistory(){ $('purchaseHistory').innerHTML=stock.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(x=>'<div class="item"><div>'+x.sacs+' sacs · '+escapeHtml(x.date)+'<small>'+(x.price?fmt(Number(x.price)):'prix non renseigné')+(x.supplier?' · '+escapeHtml(x.supplier):'')+'</small></div></div>').join('')||'<small class="m">Historique des achats affiché ici lorsqu’un prix ou fournisseur est renseigné.</small>'; }
 function toLocalInputValue(d){const x=new Date(d.getTime()-d.getTimezoneOffset()*60000);return x.toISOString().slice(0,16);}
-function bagDate(value){const d=new Date(value);return Number.isNaN(d.getTime())?null:d;}
+function bagDate(value){if(value===null||value===undefined||value==='')return null;const d=new Date(value);return Number.isNaN(d.getTime())?null:d;}
 function sortedBags(){return bagLog.slice().sort((a,b)=>new Date(a.openedAt)-new Date(b.openedAt)||Number(a.id)-Number(b.id));}
 function bagActiveHours(b,end){return activeHoursBetween(b.openedAt,end,b.pauses||[]);}
 // Moyenne météo pondérée par les heures de chauffe de chaque journée; les jours en pause ne pèsent pas.
@@ -1143,7 +1159,8 @@ function renderBags(){
 }
 
 function breakEvenTemp(){const cur=priceFor(new Date().getFullYear()),elec=Number(cur.pKwh)||0,wood=(Number(cur.pSac)||0)/(Math.max(1,Number(set.pKg)||15)*Math.max(.01,set.pKwhKg*POELE_RDT));let last=null;for(let t=-15;t<=20;t+=.25){const diff=elec/Math.max(.1,interp(COP_HEAT,t))-wood;if(last&&diff*last.diff<=0)return t;last={t,diff};}return null;}
-let adviceCache={at:0,html:''};async function renderAdvice(){const el=$('adviceBox');if(Date.now()-adviceCache.at<3600000&&adviceCache.html){el.innerHTML=adviceCache.html;return;}const eq=breakEvenTemp();let temps=[];try{const pos=await getPos();const u='https://api.open-meteo.com/v1/forecast?latitude='+pos.lat+'&longitude='+pos.lon+'&daily=temperature_2m_mean&forecast_days=7&timezone=auto';const j=await weatherJson(u);temps=(j.daily?.temperature_2m_mean||[]).slice(0,5).filter(Number.isFinite);window._pelletForecastTemps=temps;if(typeof refreshForecastStock==='function')refreshForecastStock();}catch(e){}const t=temps.length?temps.reduce((a,b)=>a+b,0)/temps.length:(wlog[today()]??null);if(t===null){el.innerHTML='<small class="m">Météo indisponible. Vérifie la ville/GPS dans Réglages ; comparaison indicative indisponible.</small>';adviceCache={at:Date.now()-3300000,html:el.innerHTML};return;}const cop=interp(COP_HEAT,t),elec=Number(set.pKwh)/cop,pellet=Number(set.pSac)/(Math.max(1,Number(set.pKg)||15)*set.pKwhKg*POELE_RDT),choice=elec<=pellet?'Clim en chauffage':'Poêle à granulés';el.innerHTML='<div class="big">'+choice+'</div><div>Température moyenne '+t.toFixed(1)+' °C'+(temps.length?' · moyenne prévisionnelle 5 jours':' · dernier relevé météo')+'</div><small class="m">Clim : '+elec.toFixed(3)+' €/kWh utile (COP estimé '+cop.toFixed(2)+') · poêle : '+pellet.toFixed(3)+' €/kWh utile · tarifs de base actuels. Pas de prise en compte des heures creuses.</small><small class="m">Point d’équilibre estimé : '+(eq===null?'non trouvé sur −15 à +20 °C':eq.toFixed(1)+' °C extérieur')+'.</small>';adviceCache={at:Date.now(),html:el.innerHTML};}
+$('temp').addEventListener('input',()=>{$('temp').dataset.weatherAuto='0';});
+let adviceCache={at:0,html:'',key:''};async function renderAdvice(){const el=$('adviceBox');const eq=breakEvenTemp();let temps=[],pos=null,key='';try{pos=await getPos();key=weatherKeyFor(pos);}catch(e){}if(key&&key===adviceCache.key&&Date.now()-adviceCache.at<3600000&&adviceCache.html){el.innerHTML=adviceCache.html;return;}try{if(!pos)throw 0;const u='https://api.open-meteo.com/v1/forecast?latitude='+pos.lat+'&longitude='+pos.lon+'&daily=temperature_2m_mean&forecast_days=7&timezone=auto';const j=await weatherJson(u);temps=(j.daily?.temperature_2m_mean||[]).slice(0,5).filter(Number.isFinite);window._pelletForecastTemps=temps;if(typeof refreshForecastStock==='function')refreshForecastStock();}catch(e){}const t=temps.length?temps.reduce((a,b)=>a+b,0)/temps.length:(wlog[today()]??null);if(t===null){el.innerHTML='<small class="m">Météo indisponible. Vérifie la ville/GPS dans Réglages ; comparaison indicative indisponible.</small>';adviceCache={at:Date.now()-3300000,html:el.innerHTML,key};return;}const cop=interp(COP_HEAT,t),elec=Number(set.pKwh)/cop,pellet=Number(set.pSac)/(Math.max(1,Number(set.pKg)||15)*set.pKwhKg*POELE_RDT),choice=elec<=pellet?'Clim en chauffage':'Poêle à granulés';el.innerHTML='<div class="big">'+choice+'</div><div>Température moyenne '+t.toFixed(1)+' °C'+(temps.length?' · moyenne prévisionnelle 5 jours':' · dernier relevé météo')+'</div><small class="m">Clim : '+elec.toFixed(3)+' €/kWh utile (COP estimé '+cop.toFixed(2)+') · poêle : '+pellet.toFixed(3)+' €/kWh utile · tarifs de base actuels. Pas de prise en compte des heures creuses.</small><small class="m">Point d’équilibre estimé : '+(eq===null?'non trouvé sur −15 à +20 °C':eq.toFixed(1)+' °C extérieur')+'.</small>';adviceCache={at:Date.now(),html:el.innerHTML,key};}
 function renderEnhancements(){renderIncidents();renderPurchaseHistory();const used=data.filter(e=>e.type==='poele');let rate=0;if(used.length){const kg=used.reduce((s,e)=>s+Number(e.kg||0),0),hours=used.reduce((s,e)=>s+(e.bagPeriodStart?bagEntryHours(e):Math.max(1,Number(e.jours)||1)*24),0);rate=kg/hours;}if(!(rate>0))rate=(Number(set.stoveKw)||6)/(Number(set.pKwhKg||4.8)*POELE_RDT);const autonomy=(Number(set.hopperKg)||15)/rate;
  const seasonStartYear=seasonStart(new Date()),a=seasonStartYear+'-07-01',b=(seasonStartYear+1)+'-06-30',prevA=(seasonStartYear-1)+'-07-01',prevB=seasonStartYear+'-06-30';const current=sum(data,a,today()).c,prev=sum(data,prevA,addDays(prevA,Math.max(0,dateDiff(a,today())))).c,pct=prev?(prev-current)/prev*100:null;let flags=JSON.parse(localStorage.getItem('conso_alertdays')||'[]');flags=flags.filter(d=>d>=a&&d<=today());const savings=current*(Number(set.savingDegree)||7)/100;
  $('goalsBox').innerHTML='<div class="item"><div>Autonomie théorique réservoir ('+(Number(set.hopperKg)||15)+' kg)<small>Conso moyenne observée/nominale : '+rate.toFixed(2)+' kg/h</small></div><b>'+autonomy.toFixed(1)+' h</b></div><div class="item"><div>CO₂ saison en cours<small>Électricité '+(Number(set.co2Elec??.06))+' kg/kWh · granulés '+(Number(set.co2Pellet??.03))+' kg/kWh PCI</small></div><b>'+((sum(data,a,today()).k*(Number(set.co2Elec??.06)))+(sum(data,a,today()).g*(Number(set.pKwhKg)||4.8)*(Number(set.co2Pellet??.03)))).toFixed(1)+' kg</b></div><div class="hint">-1 °C sur la consigne : économie saison estimée ≈ '+fmt(savings)+' (hypothèse '+(Number(set.savingDegree)||7)+' %/°C; estimation simplifiée, affichée à titre indicatif).</div><div class="hint">Objectif −'+(set.goalPct||10)+' % vs saison précédente : '+(pct===null?'base comparative indisponible':(pct>=Number(set.goalPct||10)?'🎖️ Objectif atteint ('+pct.toFixed(1)+' % de baisse)':(pct<0?'dépense en hausse de '+Math.abs(pct).toFixed(1)+' %':'baisse actuelle '+pct.toFixed(1)+' %')))+' · '+'🏅 '+Math.max(0,dateDiff(a,today())+1-flags.length)+' jours sans alerte de saisie cette saison'+'.</div>';
